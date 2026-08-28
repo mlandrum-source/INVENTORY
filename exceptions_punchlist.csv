@@ -1,0 +1,86 @@
+table,key,issue,detail,severity
+Assets,73691712,duplicate_serial,serial 413065 on component a3b4c5d6 appears multiple times (status=In Stock); retirement was modeled as a new row instead of a status event,CRITICAL
+Assets,058f7aa1,duplicate_serial,serial 413069 on component a3b4c5d6 appears multiple times (status=In Stock); retirement was modeled as a new row instead of a status event,CRITICAL
+Assets,7f015230,duplicate_serial,serial 413065 on component a3b4c5d6 appears multiple times (status=Retired); retirement was modeled as a new row instead of a status event,CRITICAL
+Assets,8eebc8f1,duplicate_serial,serial 413069 on component a3b4c5d6 appears multiple times (status=Retired); retirement was modeled as a new row instead of a status event,CRITICAL
+Components,6ff92d03/dafdf736,confusable_part_numbers,EMT1300MCWB vs EMT1300MRCWB — edit distance 1. ONE IS RAD-HARDENED. Misidentification installs a non-rad-hard unit in a radiation environment. Require code scan; never allow visual or OCR selection between these.,CRITICAL
+Assets,f4d767fc,fixed_letter_O_for_zero,"raw location='Em2lo-gem-ptm-50', status='In Use'",HIGH
+Assets,9f10ef93,installed_without_location,serial IT21056065 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,75be3193,installed_without_location,serial IT25156103 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,65f24596,installed_without_location,serial IT25176029 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,84c36fa9,installed_without_location,serial IT25206032 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,0e289a97,installed_without_location,serial IT17506128 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,a1adfa3e,installed_without_location,serial IT17516039 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,09ef3081,installed_without_location,serial IT21401501 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,9db82675,installed_without_location,serial T18016003 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,1caf337c,installed_without_location,serial IT17496037 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,aea5a3a3,installed_without_location,serial IT17506125 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,c555cde0,installed_without_location,serial IT18391006 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,700296a1,installed_without_location,serial IT23466009 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,252aa450,installed_without_location,serial IT20326012 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,ff0d212d,installed_without_location,serial IT17096117 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,fed47283,installed_without_location,serial IT20081045 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,c11c1187,installed_without_location,serial IT25201028 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,386dfdb0,installed_without_location,serial IT26061030 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,692ea2d2,installed_without_location,serial IT22106134 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,b1c9af89,installed_without_location,serial IT21236086 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,69f2cc4f,installed_without_location,serial IT23386015 is In Use with no location — cannot answer 'where is this unit',HIGH
+Assets,73691712,location_field_holds_status,"raw location='In Stock - Storage', status='In Stock'",HIGH
+Assets,a18c0eb8,location_field_holds_status,"raw location='In Stock - Storage', status='In Use'",HIGH
+Assets,844eee55,location_field_holds_status,"raw location='In Stock - Storage', status='In Use'",HIGH
+Assets,d189a85f,location_field_holds_status,"raw location='In Stock - Storage', status='In Use'",HIGH
+Assets,e4ff95f4,location_field_holds_status,"raw location='In Stock - Storage', status='In Stock'",HIGH
+Assets,8a4e3674,location_field_holds_status,"raw location='In Stock - Storage', status='In Stock'",HIGH
+Assets,f04330f9,location_missing_area_prefix,"raw location='Fee mirror M1k3', status='In Use'",HIGH
+Assets,bd59c30e,location_missing_area_prefix,"raw location='Gem-ptm-50', status='In Use'",HIGH
+Assets,7ed16e48,location_missing_area_prefix,"raw location='GEM-PTM-30', status='In Use'",HIGH
+Assets,a3b4c5d6,sequential_serial_run,"6 numeric serials with 2 adjacent pairs; OCR misread yields a valid sibling identity. Batch receiving must gap-check, and property tags are required.",HIGH
+Assets,dafdf736,sequential_serial_run,"5 numeric serials with 2 adjacent pairs; OCR misread yields a valid sibling identity. Batch receiving must gap-check, and property tags are required.",HIGH
+Assets,k6l7m8n9,sequential_serial_run,"5 numeric serials with 2 adjacent pairs; OCR misread yields a valid sibling identity. Batch receiving must gap-check, and property tags are required.",HIGH
+Assets,9db82675,serial_prefix_outlier,serial T18016003 lacks prefix 'IT' shared by siblings — probable transcription drop,HIGH
+Assets,8e9c3721,location_missing,"raw location=nan, status='Retired'",MEDIUM
+Assets,7f015230,location_missing,"raw location=nan, status='Retired'",MEDIUM
+Assets,8eebc8f1,location_missing,"raw location=nan, status='Retired'",MEDIUM
+Assets,33a28774,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,6ade94b6,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,c877b9b9,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,d3eeaf30,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,9f10ef93,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,75be3193,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,65f24596,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,84c36fa9,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,0e289a97,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,a1adfa3e,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,09ef3081,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,9db82675,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,1caf337c,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,aea5a3a3,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,d6734765,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,c555cde0,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,700296a1,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,252aa450,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,ff0d212d,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,fed47283,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,c11c1187,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,386dfdb0,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,692ea2d2,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,b1c9af89,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,69f2cc4f,location_missing,"raw location=nan, status='In Use'",MEDIUM
+Assets,0c464e2f,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,3859f2ff,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,044c25b2,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,dd72390f,location_missing,"raw location=nan, status='In Stock'",MEDIUM
+Assets,836f35be,location_missing_subsystem_segment,"raw location='At1k0-ptm-130', status='In Use'",MEDIUM
+Assets,8b0ce15e,location_missing_subsystem_segment,"raw location='At1k0-gas-10', status='In Use'",MEDIUM
+Assets,0c6f9201,structured_state_in_notes,"note 'vac processed' -> VAC_PROCESSED; should be an event, not prose",MEDIUM
+Assets,73691712,structured_state_in_notes,"note 'vac processed' -> VAC_PROCESSED; should be an event, not prose",MEDIUM
+Assets,a2a6b9ec,structured_state_in_notes,"note 'vac processed' -> VAC_PROCESSED; should be an event, not prose",MEDIUM
+Assets,058f7aa1,structured_state_in_notes,"note 'vac processed' -> VAC_PROCESSED; should be an event, not prose",MEDIUM
+Assets,044c25b2,structured_state_in_notes,"note 'XPP borrow' -> LOANED; should be an event, not prose",MEDIUM
+Assets,e4ff95f4,structured_state_in_notes,"note 'Needs to be sent for service' -> SERVICE_DUE; should be an event, not prose",MEDIUM
+Assets,8a4e3674,structured_state_in_notes,"note 'Needs to Nobel sent for service' -> SERVICE_DUE; should be an event, not prose",MEDIUM
+Assets,87fad0ca,structured_state_in_notes,"note 'Needs to be sent for service' -> SERVICE_DUE; should be an event, not prose",MEDIUM
+Assets,f04330f9,structured_state_in_notes,"note 'Replacement for original leaking sensor' -> REPLACEMENT,LEAK_HISTORY; should be an event, not prose",MEDIUM
+Assets,dd72390f,structured_state_in_notes,"note 'Need to be sent for maintenance' -> SERVICE_DUE; should be an event, not prose",MEDIUM
+Components,f2g3h4j5,id_not_appsheet_uniqueid,contains non-hex characters; hand-seeded placeholder,MEDIUM
+Components,k6l7m8n9,id_not_appsheet_uniqueid,contains non-hex characters; hand-seeded placeholder,MEDIUM

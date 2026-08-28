@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vac Inventory">
+<meta name="theme-color" content="#10161a">
+<title>Vacuum Component Inventory</title>
+<style>
+:root{
+  --p0:#10161a; --p1:#182026; --p2:#212c33; --p3:#2b3841;
+  --rule:#32424c; --rule-soft:#26323a;
+  --ink:#e2eaee; --dim:#8ba0aa; --faint:#5f7480;
+  --jade:#5ecf9c;   /* in stock */
+  --cyan:#64c2e0;   /* installed */
+  --amber:#e6a33a;  /* service / warn */
+  --rust:#d9614c;   /* retired / blocked */
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --rail:212px;
+  --tap:52px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  background:var(--p0); color:var(--ink); font-family:var(--sans);
+  font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+
+/* ---------- eyebrow / label system ----------
+   Labels are uppercase + tracked; data is monospace.
+   That split is load-bearing: monospace is how you SEE
+   that EMT1300MCWB and EMT1300MRCWB differ.            */
+.eyebrow{
+  font-size:10.5px; font-weight:650; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--faint);
+}
+.mono{font-family:var(--mono); font-variant-ligatures:none; letter-spacing:.01em}
+
+/* ---------- shell ---------- */
+.shell{display:flex; height:100%; height:100dvh}
+.rail{
+  width:var(--rail); flex:0 0 var(--rail);
+  background:var(--p1); border-right:1px solid var(--rule);
+  display:flex; flex-direction:column;
+  padding:max(14px,env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);
+}
+.brand{padding:10px 18px 16px; border-bottom:1px solid var(--rule-soft)}
+.brand h1{
+  margin:0; font-size:14px; font-weight:700; letter-spacing:.02em;
+}
+.brand .sub{margin-top:3px; font-size:11px; color:var(--faint)}
+.nav{padding:10px 8px; display:flex; flex-direction:column; gap:2px; flex:1}
+.nav button{
+  display:flex; align-items:center; gap:11px;
+  min-height:var(--tap); padding:0 12px; border-radius:8px;
+  color:var(--dim); font-size:14.5px; font-weight:520; text-align:left;
+  width:100%;
+}
+.nav button .ico{width:20px; text-align:center; font-size:15px; opacity:.85}
+.nav button .cnt{
+  margin-left:auto; font-family:var(--mono); font-size:11.5px;
+  color:var(--faint); background:var(--p2); padding:2px 7px; border-radius:20px;
+}
+.nav button[aria-current="page"]{background:var(--p2); color:var(--ink)}
+.nav button[aria-current="page"] .cnt{background:var(--p3)}
+.nav button.alarm .cnt{background:rgba(217,97,76,.18); color:var(--rust)}
+.railfoot{padding:10px 14px; border-top:1px solid var(--rule-soft)}
+
+.main{flex:1; min-width:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:max(16px,env(safe-area-inset-top)) 20px 40px}
+.wrap{max-width:860px; margin:0 auto}
+
+h2.view{margin:2px 0 2px; font-size:23px; font-weight:680; letter-spacing:-.01em}
+p.lede{margin:0 0 20px; color:var(--dim); font-size:14px; max-width:58ch}
+
+/* ---------- cards ---------- */
+.card{
+  background:var(--p1); border:1px solid var(--rule-soft);
+  border-radius:12px; padding:16px; margin-bottom:12px;
+}
+.card.tight{padding:13px 15px}
+.row{display:flex; align-items:center; gap:12px}
+.row.wrap-r{flex-wrap:wrap}
+.spread{justify-content:space-between}
+.grow{flex:1; min-width:0}
+
+/* ---------- state chips: color is the status channel ---------- */
+.chip{
+  display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
+  font-size:11px; font-weight:650; letter-spacing:.07em; text-transform:uppercase;
+  padding:4px 9px; border-radius:5px; border:1px solid;
+}
+.chip::before{content:""; width:6px; height:6px; border-radius:50%; background:currentColor}
+.s-IN_STOCK   {color:var(--jade);  border-color:rgba(94,207,156,.35); background:rgba(94,207,156,.09)}
+.s-INSTALLED  {color:var(--cyan);  border-color:rgba(100,194,224,.35); background:rgba(100,194,224,.09)}
+.s-OUT_SERVICE{color:var(--amber); border-color:rgba(230,163,58,.35); background:rgba(230,163,58,.09)}
+.s-LOANED     {color:var(--amber); border-color:rgba(230,163,58,.35); background:rgba(230,163,58,.09)}
+.s-REVIEW     {color:var(--dim);   border-color:var(--rule); background:var(--p2)}
+.s-RETIRED    {color:var(--rust);  border-color:rgba(217,97,76,.35); background:rgba(217,97,76,.09)}
+
+/* ---------- inputs ---------- */
+.field{margin-bottom:14px}
+.field label{display:block; margin-bottom:6px}
+input[type=text],input[type=date],select,textarea{
+  width:100%; min-height:var(--tap); padding:0 13px;
+  background:var(--p2); border:1px solid var(--rule); border-radius:9px;
+}
+textarea{min-height:76px; padding:12px 13px; resize:vertical; font-family:var(--sans)}
+select{appearance:none; padding-right:34px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),
+    linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 18px) center,calc(100% - 13px) center;
+  background-size:5px 5px,5px 5px; background-repeat:no-repeat}
+input.serial{font-family:var(--mono); font-size:19px; letter-spacing:.06em}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{
+  outline:2px solid var(--cyan); outline-offset:2px}
+input::placeholder{color:var(--faint)}
+
+.btn{
+  min-height:var(--tap); padding:0 18px; border-radius:9px;
+  background:var(--p2); border:1px solid var(--rule);
+  font-weight:600; font-size:14.5px;
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--cyan); border-color:var(--cyan); color:#0c1418}
+.btn.warn{background:rgba(230,163,58,.14); border-color:rgba(230,163,58,.4); color:var(--amber)}
+.btn.danger{background:rgba(217,97,76,.14); border-color:rgba(217,97,76,.4); color:var(--rust)}
+.btn.ghost{background:none}
+.btn[disabled]{opacity:.4; cursor:not-allowed}
+.btn.full{width:100%}
+.btnrow{display:flex; gap:9px; flex-wrap:wrap}
+
+/* ---------- data list rows ---------- */
+.lrow{
+  display:flex; align-items:center; gap:13px;
+  padding:12px 14px; border-bottom:1px solid var(--rule-soft);
+  width:100%; text-align:left; min-height:var(--tap);
+}
+.lrow:last-child{border-bottom:none}
+.lrow:hover{background:var(--p2)}
+.list{background:var(--p1); border:1px solid var(--rule-soft);
+  border-radius:12px; overflow:hidden; margin-bottom:12px}
+.lrow .ser{font-family:var(--mono); font-size:15px}
+.lrow .meta{font-size:12.5px; color:var(--dim); margin-top:1px}
+
+/* ---------- key/value ---------- */
+.kv{display:grid; grid-template-columns:132px 1fr; gap:9px 14px; font-size:14px}
+.kv dt{color:var(--faint); font-size:11px; font-weight:650;
+  letter-spacing:.11em; text-transform:uppercase; padding-top:3px}
+.kv dd{margin:0}
+
+/* ---------- SIGNATURE: the confusable diff ----------
+   Two part numbers that differ by one character, stacked in
+   monospace with the divergence boxed. This is the app's
+   reason to exist, so it gets the only loud treatment.   */
+.gate{
+  border:1px solid rgba(217,97,76,.5); border-radius:12px;
+  background:linear-gradient(180deg,rgba(217,97,76,.10),rgba(217,97,76,.03));
+  padding:16px; margin-bottom:14px;
+}
+.gate h3{margin:0 0 3px; font-size:14.5px; color:var(--rust); font-weight:700}
+.gate p{margin:0 0 14px; font-size:13.5px; color:var(--ink); opacity:.9}
+.diff{display:flex; flex-direction:column; gap:7px; margin-bottom:14px}
+.diffline{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+.diffline .tag{
+  font-size:10.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+  flex:0 0 112px; color:var(--faint)}
+@media (max-width:520px){.diffline .tag{flex:0 0 100%}}
+.diffline .pn{font-family:var(--mono); font-size:20px; letter-spacing:.11em;
+  display:flex; background:var(--p0); border:1px solid var(--rule);
+  border-radius:6px; padding:5px 8px}
+.diffline .pn i{font-style:normal; padding:0 1px}
+.diffline .pn i.d{
+  background:var(--rust); color:#120806; border-radius:3px;
+  font-weight:700; margin:0 1px; padding:0 3px}
+.diffline .pn i.gap{
+  border-bottom:2px solid var(--rust); color:var(--rust); opacity:.75}
+.gate .radnote{font-size:12.5px; color:var(--amber); margin:0 0 14px;
+  display:flex; gap:8px; align-items:flex-start}
+.attest{
+  display:flex; gap:11px; align-items:flex-start; padding:12px;
+  background:var(--p0); border:1px solid var(--rule); border-radius:9px;
+  margin-bottom:12px; cursor:pointer}
+.attest input{width:22px; height:22px; flex:0 0 22px; margin:1px 0 0;
+  accent-color:var(--cyan)}
+.attest span{font-size:13.5px}
+
+/* ---------- banners ---------- */
+.note{
+  display:flex; gap:10px; padding:11px 13px; border-radius:9px;
+  font-size:13.5px; margin-bottom:11px; border:1px solid; align-items:flex-start}
+.note .ni{flex:0 0 auto; font-weight:700}
+.note.warn{background:rgba(230,163,58,.09); border-color:rgba(230,163,58,.32); color:var(--amber)}
+.note.bad{background:rgba(217,97,76,.09); border-color:rgba(217,97,76,.32); color:var(--rust)}
+.note.ok{background:rgba(94,207,156,.09); border-color:rgba(94,207,156,.3); color:var(--jade)}
+.note.info{background:var(--p2); border-color:var(--rule); color:var(--dim)}
+
+/* ---------- history rail ---------- */
+.hist{list-style:none; margin:0; padding:0}
+.hist li{display:flex; gap:13px; padding:9px 0; border-bottom:1px solid var(--rule-soft)}
+.hist li:last-child{border-bottom:none}
+.hist .when{font-family:var(--mono); font-size:11.5px; color:var(--faint);
+  flex:0 0 92px; padding-top:2px}
+.hist .what{font-size:13.5px}
+.hist .prov{font-size:11px; color:var(--faint); margin-top:2px;
+  font-family:var(--mono)}
+
+/* ---------- meters ---------- */
+.meter{display:flex; height:7px; border-radius:4px; overflow:hidden;
+  background:var(--p3); margin-top:8px}
+.meter i{display:block}
+.meter i.k1{background:var(--jade)} .meter i.k2{background:var(--cyan)}
+.meter i.k3{background:var(--amber)}
+
+/* ---------- sheet / modal ---------- */
+.scrim{position:fixed; inset:0; background:rgba(4,8,10,.68);
+  display:flex; align-items:flex-end; justify-content:center; z-index:60;
+  padding:0}
+.sheet{
+  background:var(--p1); border:1px solid var(--rule);
+  border-radius:16px 16px 0 0; width:100%; max-width:620px;
+  max-height:88dvh; overflow-y:auto;
+  padding:18px 18px calc(20px + env(safe-area-inset-bottom));
+  animation:rise .18s ease-out}
+@keyframes rise{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+@media (min-width:700px){
+  .scrim{align-items:center; padding:20px}
+  .sheet{border-radius:14px; max-height:82dvh}
+}
+.sheet h3{margin:0 0 4px; font-size:18px; font-weight:680}
+.sheet .sub{margin:0 0 18px; color:var(--dim); font-size:13.5px}
+
+/* ---------- toast ---------- */
+.toast{position:fixed; left:50%; transform:translateX(-50%);
+  bottom:calc(22px + env(safe-area-inset-bottom)); z-index:90;
+  background:var(--p3); border:1px solid var(--rule); color:var(--ink);
+  padding:12px 18px; border-radius:10px; font-size:14px; font-weight:560;
+  box-shadow:0 8px 26px rgba(0,0,0,.45); max-width:88vw}
+.toast.bad{border-color:rgba(217,97,76,.6); color:var(--rust)}
+.toast.ok{border-color:rgba(94,207,156,.5)}
+
+.empty{padding:34px 18px; text-align:center; color:var(--dim)}
+.empty strong{display:block; color:var(--ink); font-size:15.5px; margin-bottom:5px}
+
+#cam{width:100%; border-radius:10px; overflow:hidden; background:#000;
+  margin-bottom:12px; display:none}
+#cam video,#cam canvas{width:100%; display:block}
+
+/* ---------- narrow: rail becomes a tab bar ---------- */
+@media (max-width:819px){
+  .shell{flex-direction:column}
+  .rail{width:100%; flex:0 0 auto; order:2; border-right:none;
+    border-top:1px solid var(--rule); padding:0}
+  .brand,.railfoot{display:none}
+  .nav{flex-direction:row; padding:5px 4px env(safe-area-inset-bottom);
+    justify-content:space-around; gap:0}
+  .nav button{flex-direction:column; gap:3px; min-height:56px; padding:6px 2px;
+    font-size:10.5px; font-weight:620; letter-spacing:.03em; justify-content:center;
+    text-align:center; text-transform:uppercase}
+  .nav button .cnt{position:absolute; margin:0; transform:translate(17px,-9px);
+    font-size:10px; padding:1px 5px}
+  .nav button{position:relative}
+  .main{order:1; padding:max(14px,env(safe-area-inset-top)) 14px 24px}
+  .kv{grid-template-columns:1fr; gap:2px 0}
+  .kv dd{margin-bottom:9px}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="layer"></div>
+
+<script>
+window.__SEED__ = {"version":2,"generated":"2026-08-28","class_meta":{"GAUGE_CC":{"label":"Cold cathode gauge","is_calibrated":true,"tracks_runtime":false,"cal_interval_days":365},"GAUGE_PIRANI":{"label":"Pirani gauge","is_calibrated":true,"tracks_runtime":false,"cal_interval_days":365},"GAUGE_CAP":{"label":"Capacitance manometer","is_calibrated":true,"tracks_runtime":false,"cal_interval_days":365},"PUMP_TURBO":{"label":"Turbomolecular pump","is_calibrated":false,"tracks_runtime":true,"cal_interval_days":null},"PUMP_DRY":{"label":"Dry / roughing pump","is_calibrated":false,"tracks_runtime":true,"cal_interval_days":null},"SENSOR_FLOW":{"label":"Flow sensor","is_calibrated":true,"tracks_runtime":false,"cal_interval_days":730}},"components":[{"id":"a3b4c5d6","class_code":"GAUGE_CC","name":"Televac MX7M Cold Cathode Gauge","manufacturer":"Televac","part_number":"2-8950-CF40","canonical_pn":"28950CF40","rad_hardened":false,"description":"DN40CF Flange. Active gauge.","reorder_level":2,"reference_image":"Components_Images/a3b4c5d6.Image.025646.jpg","cal_interval_days":365},{"id":"f2g3h4j5","class_code":"GAUGE_PIRANI","name":"MKS 317 Pirani Gauge","manufacturer":"MKS","part_number":"103170024SH","canonical_pn":"103170024SH","rad_hardened":false,"description":null,"reorder_level":2,"reference_image":"Components_Images/f2g3h4j5.Image.025511.jpg","cal_interval_days":365},{"id":"k6l7m8n9","class_code":"GAUGE_PIRANI","name":"MKS 275 Pirani Gauge","manufacturer":"MKS","part_number":"275600-2-GG-T","canonical_pn":"2756002GGT","rad_hardened":false,"description":null,"reorder_level":2,"reference_image":"Components_Images/k6l7m8n9.Image.025932.jpg","cal_interval_days":365},{"id":"6ff92d03","class_code":"PUMP_TURBO","name":"Ebara EMT1300MCWB Turbo pump","manufacturer":"Ebara","part_number":"EMT1300MCWB","canonical_pn":"EMT1300MCWB","rad_hardened":false,"description":"1300l/s Mag lev turbo","reorder_level":1,"reference_image":"Components_Images/6ff92d03.Image.205406.jpg","cal_interval_days":null},{"id":"d3cc2448","class_code":"PUMP_TURBO","name":"Twistorr 305 Turbo pump","manufacturer":"Agilent","part_number":"X3513-64013","canonical_pn":"X351364013","rad_hardened":false,"description":null,"reorder_level":1,"reference_image":"Components_Images/d3cc2448.Image.224133.jpg","cal_interval_days":null},{"id":"e98ff45c","class_code":"PUMP_DRY","name":"NeoDry 30G pump","manufacturer":"Kashiyama","part_number":"6700655","canonical_pn":"6700655","rad_hardened":false,"description":"multi-stage roots dry vacuum pump","reorder_level":2,"reference_image":"Components_Images/e98ff45c.Image.210548.png","cal_interval_days":null},{"id":"66801a0a","class_code":"GAUGE_CAP","name":"0.5torr 627H Capacitance Manometer","manufacturer":"MKS","part_number":"627HU5TBD1B","canonical_pn":"627HU5TBD1B","rad_hardened":false,"description":"0.5 torr Heated (45\u00b0C) Absolute Baratron\u00ae Capacitance Manometer","reorder_level":1,"reference_image":"Components_Images/66801a0a.Image.204541.png","cal_interval_days":365},{"id":"75a0259c","class_code":"GAUGE_CC","name":"422 Cold Cathode Vacuum/Pressure Sensor","manufacturer":"MKS","part_number":"104220008","canonical_pn":"104220008","rad_hardened":false,"description":"SEN,ASSY,CC,250C LEMO,FE","reorder_level":3,"reference_image":"Components_Images/75a0259c.Image.204945.jpg","cal_interval_days":365},{"id":"92305fca","class_code":"PUMP_DRY","name":"EBARA EVA10-3","manufacturer":"Ebara","part_number":"EVA10-3","canonical_pn":"EVA103","rad_hardened":false,"description":null,"reorder_level":1,"reference_image":"Components_Images/92305fca.Image.194019.jpg","cal_interval_days":null},{"id":"dc0fd26e","class_code":"GAUGE_CAP","name":"2.0 Torr 627H Capacitance Manometer","manufacturer":"MKS","part_number":"627H02TBC1B","canonical_pn":"627H02TBC1B","rad_hardened":false,"description":"Heated (45\u00b0C) 2 torr Absolute Baratron\u00ae Capacitance Manometer","reorder_level":1,"reference_image":"Components_Images/dc0fd26e.Image.194138.jpg","cal_interval_days":365},{"id":"1d069cf5","class_code":"SENSOR_FLOW","name":"Liquid flow sensor","manufacturer":"Kobold","part_number":"DPM-1550G2L343","canonical_pn":"DPM1550G2L343","rad_hardened":false,"description":"DPM-1550G2L343 is a compact Kobold DPM Pelton Wheel Flow Sensor designed for low-volume liquid measurement. It features a 0.05 to 5 L/min water flow range, G 1/4 female process connections, a 316L stainless steel body structure, and a 3-wire 4\u201320 mA analog output via an M12x1 plug connector","reorder_level":1,"reference_image":"Components_Images/1d069cf5.Image.193925.jpg","cal_interval_days":730},{"id":"dafdf736","class_code":"PUMP_TURBO","name":"RAD Hard turbo- EMT 1300","manufacturer":"Ebara","part_number":"EMT1300MRCWB","canonical_pn":"EMT1300MRCWB","rad_hardened":true,"description":null,"reorder_level":1,"reference_image":"Components_Images/dafdf736.Image.194432.jpg","cal_interval_days":null}],"confusables":[{"a":"6ff92d03","b":"dafdf736","rad_divergent":true}],"locations":[{"id":"AT1K0:GAS:PTM_110","kind":"BEAMLINE","canonical":"AT1K0:GAS:PTM_110","label":"AT1K0:GAS:PTM_110"},{"id":"AT1K0:GAS:PTM_120","kind":"BEAMLINE","canonical":"AT1K0:GAS:PTM_120","label":"AT1K0:GAS:PTM_120"},{"id":"AT1K0:GAS:PTM_140","kind":"BEAMLINE","canonical":"AT1K0:GAS:PTM_140","label":"AT1K0:GAS:PTM_140"},{"id":"AT1K0:GAS:PTM_20","kind":"BEAMLINE","canonical":"AT1K0:GAS:PTM_20","label":"AT1K0:GAS:PTM_20"},{"id":"AT1K0:GAS:PTM_30","kind":"BEAMLINE","canonical":"AT1K0:GAS:PTM_30","label":"AT1K0:GAS:PTM_30"},{"id":"AT1K0:GAS:PTM_40","kind":"BEAMLINE","canonical":"AT1K0:GAS:PTM_40","label":"AT1K0:GAS:PTM_40"},{"id":"EM1L0:GEM:PRO_30","kind":"BEAMLINE","canonical":"EM1L0:GEM:PRO_30","label":"EM1L0:GEM:PRO_30"},{"id":"EM1L0:GEM:PRO_50","kind":"BEAMLINE","canonical":"EM1L0:GEM:PRO_50","label":"EM1L0:GEM:PRO_50"},{"id":"EM2L0:GEM:PRO_30","kind":"BEAMLINE","canonical":"EM2L0:GEM:PRO_30","label":"EM2L0:GEM:PRO_30"},{"id":"EM2L0:GEM:PRO_50","kind":"BEAMLINE","canonical":"EM2L0:GEM:PRO_50","label":"EM2L0:GEM:PRO_50"},{"id":"EM2L0:GEM:PTM_30","kind":"BEAMLINE","canonical":"EM2L0:GEM:PTM_30","label":"EM2L0:GEM:PTM_30"},{"id":"EM2L0:GEM:PTM_50","kind":"BEAMLINE","canonical":"EM2L0:GEM:PTM_50","label":"EM2L0:GEM:PTM_50"},{"id":"B750_LOADING_DOCK","kind":"STORAGE","canonical":"B750_LOADING_DOCK","label":"B750 loading dock"},{"id":"RED_CAGE","kind":"STORAGE","canonical":"RED_CAGE","label":"Red cage"},{"id":"RED_CAGE_FEE","kind":"STORAGE","canonical":"RED_CAGE_FEE","label":"Red cage \u2014 FEE stock"},{"id":"RED_CAGE_PENTHOUSE","kind":"STORAGE","canonical":"RED_CAGE_PENTHOUSE","label":"Red cage \u2014 penthouse"}],"assets":[{"id":"0c6f9201","component_id":"a3b4c5d6","serial_number":"413068","canonical_serial":"413068","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":"vac processed","tag_printed":"VAC-0027-M"},{"id":"7f015230","component_id":"a3b4c5d6","serial_number":"413065","canonical_serial":"413065","property_tag":null,"status_code":"RETIRED","location_id":null,"needs_review":["Imported from 2 duplicate rows (73691712, 7f015230) with conflicting statuses IN_STOCK / RETIRED. Terminal status retained as the conservative reading. Verify the physical unit before use."],"import_note":"vac processed"},{"id":"a2a6b9ec","component_id":"a3b4c5d6","serial_number":"413067","canonical_serial":"413067","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":"vac processed","tag_printed":"VAC-0026-E"},{"id":"8eebc8f1","component_id":"a3b4c5d6","serial_number":"413069","canonical_serial":"413069","property_tag":null,"status_code":"RETIRED","location_id":null,"needs_review":["Imported from 2 duplicate rows (058f7aa1, 8eebc8f1) with conflicting statuses IN_STOCK / RETIRED. Terminal status retained as the conservative reading. Verify the physical unit before use."],"import_note":"vac processed"},{"id":"9484f5ca","component_id":"f2g3h4j5","serial_number":"24732909","canonical_serial":"24732909","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0022-X"},{"id":"adf2a3c8","component_id":"f2g3h4j5","serial_number":"24732911","canonical_serial":"24732911","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":["Was marked in use at a storage location; reset to In stock."],"import_note":null,"tag_printed":"VAC-0023-F"},{"id":"2639f038","component_id":"f2g3h4j5","serial_number":"24732912","canonical_serial":"24732912","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0024-N"},{"id":"8683bf44","component_id":"f2g3h4j5","serial_number":"24736144","canonical_serial":"24736144","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0025-W"},{"id":"3925d218","component_id":"k6l7m8n9","serial_number":"24723252","canonical_serial":"24723252","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0018-R"},{"id":"40f08461","component_id":"k6l7m8n9","serial_number":"24723254","canonical_serial":"24723254","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0020-G"},{"id":"a06bbd9e","component_id":"k6l7m8n9","serial_number":"24723256","canonical_serial":"24723256","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0021-P"},{"id":"835c6c47","component_id":"k6l7m8n9","serial_number":"24712022","canonical_serial":"24712022","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0017-J"},{"id":"63cfd1c0","component_id":"k6l7m8n9","serial_number":"24723253","canonical_serial":"24723253","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0019-A"},{"id":"8e9c3721","component_id":"f2g3h4j5","serial_number":"r53464w","canonical_serial":"R53464W","property_tag":null,"status_code":"RETIRED","location_id":null,"needs_review":null,"import_note":null},{"id":"e910712b","component_id":"6ff92d03","serial_number":"5114","canonical_serial":"5114","property_tag":null,"status_code":"IN_STOCK","location_id":"B750_LOADING_DOCK","needs_review":null,"import_note":null,"tag_printed":"VAC-0008-N"},{"id":"33a28774","component_id":"e98ff45c","serial_number":"P052100627","canonical_serial":"P052100627","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0036-H"},{"id":"0c84c56d","component_id":"e98ff45c","serial_number":"P052100708","canonical_serial":"P052100708","property_tag":null,"status_code":"INSTALLED","location_id":"EM2L0:GEM:PRO_30","needs_review":null,"import_note":null,"tag_printed":"VAC-0011-L"},{"id":"a18c0eb8","component_id":"e98ff45c","serial_number":"P052100709","canonical_serial":"P052100709","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'In Stock - Storage' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0037-Q"},{"id":"a6d4e2f3","component_id":"e98ff45c","serial_number":"P052100710","canonical_serial":"P052100710","property_tag":null,"status_code":"INSTALLED","location_id":"EM2L0:GEM:PRO_50","needs_review":null,"import_note":null,"tag_printed":"VAC-0012-U"},{"id":"6ade94b6","component_id":"e98ff45c","serial_number":"P052100711","canonical_serial":"P052100711","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0038-Y"},{"id":"c877b9b9","component_id":"e98ff45c","serial_number":"P052100712","canonical_serial":"P052100712","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0039-G"},{"id":"951aa191","component_id":"e98ff45c","serial_number":"P052100713","canonical_serial":"P052100713","property_tag":null,"status_code":"INSTALLED","location_id":"EM1L0:GEM:PRO_50","needs_review":null,"import_note":null,"tag_printed":"VAC-0010-D"},{"id":"36ea149e","component_id":"e98ff45c","serial_number":"P052100714","canonical_serial":"P052100714","property_tag":null,"status_code":"INSTALLED","location_id":"EM1L0:GEM:PRO_30","needs_review":null,"import_note":null,"tag_printed":"VAC-0009-W"},{"id":"d3eeaf30","component_id":"e98ff45c","serial_number":"P052100715","canonical_serial":"P052100715","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0040-N"},{"id":"844eee55","component_id":"e98ff45c","serial_number":"P052100716","canonical_serial":"P052100716","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'In Stock - Storage' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0041-W"},{"id":"9f10ef93","component_id":"d3cc2448","serial_number":"IT21056065","canonical_serial":"IT21056065","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0053-Q"},{"id":"75be3193","component_id":"d3cc2448","serial_number":"IT25156103","canonical_serial":"IT25156103","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0060-V"},{"id":"65f24596","component_id":"d3cc2448","serial_number":"IT25176029","canonical_serial":"IT25176029","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0061-D"},{"id":"84c36fa9","component_id":"d3cc2448","serial_number":"IT25206032","canonical_serial":"IT25206032","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0064-C"},{"id":"0e289a97","component_id":"d3cc2448","serial_number":"IT17506128","canonical_serial":"IT17506128","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0047-U"},{"id":"a1adfa3e","component_id":"d3cc2448","serial_number":"IT17516039","canonical_serial":"IT17516039","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0048-C"},{"id":"09ef3081","component_id":"d3cc2448","serial_number":"IT21401501","canonical_serial":"IT21401501","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0055-G"},{"id":"9db82675","component_id":"d3cc2448","serial_number":"T18016003","canonical_serial":"T18016003","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0068-J"},{"id":"d189a85f","component_id":"d3cc2448","serial_number":"IT25111013","canonical_serial":"IT25111013","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'In Stock - Storage' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0059-N"},{"id":"1caf337c","component_id":"d3cc2448","serial_number":"IT17496037","canonical_serial":"IT17496037","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0045-D"},{"id":"aea5a3a3","component_id":"d3cc2448","serial_number":"IT17506125","canonical_serial":"IT17506125","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0046-L"},{"id":"d6734765","component_id":"d3cc2448","serial_number":"IT18026074","canonical_serial":"IT18026074","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0049-K"},{"id":"c555cde0","component_id":"d3cc2448","serial_number":"IT18391006","canonical_serial":"IT18391006","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0050-R"},{"id":"700296a1","component_id":"d3cc2448","serial_number":"IT23466009","canonical_serial":"IT23466009","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0058-F"},{"id":"252aa450","component_id":"d3cc2448","serial_number":"IT20326012","canonical_serial":"IT20326012","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0052-H"},{"id":"ff0d212d","component_id":"d3cc2448","serial_number":"IT17096117","canonical_serial":"IT17096117","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0044-V"},{"id":"fed47283","component_id":"d3cc2448","serial_number":"IT20081045","canonical_serial":"IT20081045","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0051-A"},{"id":"c11c1187","component_id":"d3cc2448","serial_number":"IT25201028","canonical_serial":"IT25201028","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0063-U"},{"id":"386dfdb0","component_id":"d3cc2448","serial_number":"IT26061030","canonical_serial":"IT26061030","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0067-B"},{"id":"692ea2d2","component_id":"d3cc2448","serial_number":"IT22106134","canonical_serial":"IT22106134","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0056-P"},{"id":"b1c9af89","component_id":"d3cc2448","serial_number":"IT21236086","canonical_serial":"IT21236086","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0054-Y"},{"id":"69f2cc4f","component_id":"d3cc2448","serial_number":"IT23386015","canonical_serial":"IT23386015","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0057-X"},{"id":"0c464e2f","component_id":"d3cc2448","serial_number":"IT25186011","canonical_serial":"IT25186011","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0062-L"},{"id":"3859f2ff","component_id":"d3cc2448","serial_number":"IT25226071","canonical_serial":"IT25226071","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":null,"import_note":null,"tag_printed":"VAC-0065-K"},{"id":"044c25b2","component_id":"d3cc2448","serial_number":"IT25226145","canonical_serial":"IT25226145","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Note indicates a loan; set counterparty on the loan event."],"import_note":"XPP borrow","tag_printed":"VAC-0066-T"},{"id":"e4ff95f4","component_id":"6ff92d03","serial_number":"3017","canonical_serial":"3017","property_tag":null,"status_code":"OUT_SERVICE","location_id":null,"needs_review":["Status promoted to Out for service from note text.","Original location 'In Stock - Storage' could not be resolved to a canonical address and was not guessed."],"import_note":"Needs to be sent for service","tag_printed":"VAC-0030-K"},{"id":"8a4e3674","component_id":"6ff92d03","serial_number":"3417","canonical_serial":"3417","property_tag":null,"status_code":"OUT_SERVICE","location_id":null,"needs_review":["Status promoted to Out for service from note text.","Original location 'In Stock - Storage' could not be resolved to a canonical address and was not guessed."],"import_note":"Needs to Nobel sent for service","tag_printed":"VAC-0031-T"},{"id":"87fad0ca","component_id":"6ff92d03","serial_number":"3362","canonical_serial":"3362","property_tag":null,"status_code":"OUT_SERVICE","location_id":"RED_CAGE_PENTHOUSE","needs_review":["Status promoted to Out for service from note text."],"import_note":"Needs to be sent for service","tag_printed":"VAC-0029-D"},{"id":"94de171d","component_id":"6ff92d03","serial_number":"3888","canonical_serial":"3888","property_tag":null,"status_code":"INSTALLED","location_id":"AT1K0:GAS:PTM_140","needs_review":null,"import_note":null,"tag_printed":"VAC-0003-Y"},{"id":"3af0a799","component_id":"6ff92d03","serial_number":"5117","canonical_serial":"5117","property_tag":null,"status_code":"INSTALLED","location_id":"AT1K0:GAS:PTM_110","needs_review":null,"import_note":null,"tag_printed":"VAC-0001-H"},{"id":"f9f5f039","component_id":"92305fca","serial_number":"DME01143","canonical_serial":"DME01143","property_tag":null,"status_code":"IN_STOCK","location_id":"B750_LOADING_DOCK","needs_review":["Was marked in use at a storage location; reset to In stock."],"import_note":null,"tag_printed":"VAC-0007-F"},{"id":"a270ccef","component_id":"66801a0a","serial_number":"113546168","canonical_serial":"113546168","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":null,"import_note":null,"tag_printed":"VAC-0016-B"},{"id":"9d4ca1f5","component_id":"66801a0a","serial_number":"113546166","canonical_serial":"113546166","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE","needs_review":["Was marked in use at a storage location; reset to In stock."],"import_note":null,"tag_printed":"VAC-0015-T"},{"id":"f04330f9","component_id":"1d069cf5","serial_number":"C71053","canonical_serial":"C71053","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'Fee mirror M1k3' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":"Replacement for original leaking sensor","tag_printed":"VAC-0035-A"},{"id":"6bc8d6b9","component_id":"1d069cf5","serial_number":"C71054","canonical_serial":"C71054","property_tag":null,"status_code":"IN_STOCK","location_id":"RED_CAGE_FEE","needs_review":null,"import_note":null,"tag_printed":"VAC-0028-V"},{"id":"6afcbed5","component_id":"6ff92d03","serial_number":"5118","canonical_serial":"5118","property_tag":null,"status_code":"INSTALLED","location_id":"AT1K0:GAS:PTM_120","needs_review":null,"import_note":null,"tag_printed":"VAC-0002-Q"},{"id":"836f35be","component_id":"6ff92d03","serial_number":"4888","canonical_serial":"4888","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'At1k0-ptm-130' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0034-R"},{"id":"8b0ce15e","component_id":"dafdf736","serial_number":"3430","canonical_serial":"3430","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'At1k0-gas-10' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0043-M"},{"id":"dd72390f","component_id":"dafdf736","serial_number":"3428","canonical_serial":"3428","property_tag":null,"status_code":"OUT_SERVICE","location_id":null,"needs_review":["Status promoted to Out for service from note text."],"import_note":"Need to be sent for maintenance","tag_printed":"VAC-0042-E"},{"id":"b6449f74","component_id":"dafdf736","serial_number":"3429","canonical_serial":"3429","property_tag":null,"status_code":"INSTALLED","location_id":"AT1K0:GAS:PTM_20","needs_review":null,"import_note":null,"tag_printed":"VAC-0004-G"},{"id":"71dd9833","component_id":"dafdf736","serial_number":"5035","canonical_serial":"5035","property_tag":null,"status_code":"INSTALLED","location_id":"AT1K0:GAS:PTM_30","needs_review":null,"import_note":null,"tag_printed":"VAC-0005-P"},{"id":"129e5db7","component_id":"dafdf736","serial_number":"3825","canonical_serial":"3825","property_tag":null,"status_code":"INSTALLED","location_id":"AT1K0:GAS:PTM_40","needs_review":null,"import_note":null,"tag_printed":"VAC-0006-X"},{"id":"bd59c30e","component_id":"6ff92d03","serial_number":"3813","canonical_serial":"3813","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'Gem-ptm-50' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0032-B"},{"id":"7ed16e48","component_id":"6ff92d03","serial_number":"3896","canonical_serial":"3896","property_tag":null,"status_code":"IN_STOCK","location_id":null,"needs_review":["Original location 'GEM-PTM-30' could not be resolved to a canonical address and was not guessed.","Was marked in use with no known location. Reset to In stock, because an installed unit must occupy a named slot. Find the unit and record where it actually is."],"import_note":null,"tag_printed":"VAC-0033-J"},{"id":"c5db3a28","component_id":"6ff92d03","serial_number":"3818","canonical_serial":"3818","property_tag":null,"status_code":"INSTALLED","location_id":"EM2L0:GEM:PTM_30","needs_review":null,"import_note":null,"tag_printed":"VAC-0013-C"},{"id":"f4d767fc","component_id":"6ff92d03","serial_number":"3811","canonical_serial":"3811","property_tag":null,"status_code":"INSTALLED","location_id":"EM2L0:GEM:PTM_50","needs_review":null,"import_note":null,"tag_printed":"VAC-0014-K"}],"events":[{"id":1,"asset_id":"0c6f9201","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"vac processed"},{"id":2,"asset_id":"7f015230","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"RETIRED","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"vac processed"},{"id":3,"asset_id":"a2a6b9ec","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"vac processed"},{"id":4,"asset_id":"8eebc8f1","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"RETIRED","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"vac processed"},{"id":5,"asset_id":"9484f5ca","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":6,"asset_id":"adf2a3c8","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":7,"asset_id":"2639f038","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":8,"asset_id":"8683bf44","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":9,"asset_id":"3925d218","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":10,"asset_id":"40f08461","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":11,"asset_id":"a06bbd9e","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":12,"asset_id":"835c6c47","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":13,"asset_id":"63cfd1c0","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":14,"asset_id":"8e9c3721","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"RETIRED","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":15,"asset_id":"e910712b","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"B750_LOADING_DOCK","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":16,"asset_id":"33a28774","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":17,"asset_id":"0c84c56d","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"EM2L0:GEM:PRO_30","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":18,"asset_id":"a18c0eb8","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":19,"asset_id":"a6d4e2f3","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"EM2L0:GEM:PRO_50","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":20,"asset_id":"6ade94b6","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":21,"asset_id":"c877b9b9","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":22,"asset_id":"951aa191","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"EM1L0:GEM:PRO_50","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":23,"asset_id":"36ea149e","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"EM1L0:GEM:PRO_30","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":24,"asset_id":"d3eeaf30","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":25,"asset_id":"844eee55","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":26,"asset_id":"9f10ef93","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":27,"asset_id":"75be3193","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":28,"asset_id":"65f24596","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":29,"asset_id":"84c36fa9","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":30,"asset_id":"0e289a97","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":31,"asset_id":"a1adfa3e","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":32,"asset_id":"09ef3081","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":33,"asset_id":"9db82675","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":34,"asset_id":"d189a85f","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":35,"asset_id":"1caf337c","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":36,"asset_id":"aea5a3a3","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":37,"asset_id":"d6734765","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":38,"asset_id":"c555cde0","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":39,"asset_id":"700296a1","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":40,"asset_id":"252aa450","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":41,"asset_id":"ff0d212d","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":42,"asset_id":"fed47283","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":43,"asset_id":"c11c1187","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":44,"asset_id":"386dfdb0","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":45,"asset_id":"692ea2d2","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":46,"asset_id":"b1c9af89","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":47,"asset_id":"69f2cc4f","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":48,"asset_id":"0c464e2f","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":49,"asset_id":"3859f2ff","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":50,"asset_id":"044c25b2","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"XPP borrow"},{"id":51,"asset_id":"e4ff95f4","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"OUT_SERVICE","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"Needs to be sent for service"},{"id":52,"asset_id":"8a4e3674","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"OUT_SERVICE","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"Needs to Nobel sent for service"},{"id":53,"asset_id":"87fad0ca","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"OUT_SERVICE","from_location":null,"to_location":"RED_CAGE_PENTHOUSE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"Needs to be sent for service"},{"id":54,"asset_id":"94de171d","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"AT1K0:GAS:PTM_140","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":55,"asset_id":"3af0a799","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"AT1K0:GAS:PTM_110","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":56,"asset_id":"f9f5f039","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"B750_LOADING_DOCK","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":57,"asset_id":"a270ccef","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":58,"asset_id":"9d4ca1f5","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":59,"asset_id":"f04330f9","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"Replacement for original leaking sensor"},{"id":60,"asset_id":"6bc8d6b9","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":"RED_CAGE_FEE","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":61,"asset_id":"6afcbed5","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"AT1K0:GAS:PTM_120","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":62,"asset_id":"836f35be","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":63,"asset_id":"8b0ce15e","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":64,"asset_id":"dd72390f","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"OUT_SERVICE","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":"Need to be sent for maintenance"},{"id":65,"asset_id":"b6449f74","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"AT1K0:GAS:PTM_20","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":66,"asset_id":"71dd9833","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"AT1K0:GAS:PTM_30","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":67,"asset_id":"129e5db7","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"AT1K0:GAS:PTM_40","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":68,"asset_id":"bd59c30e","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":69,"asset_id":"7ed16e48","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"IN_STOCK","from_location":null,"to_location":null,"source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":70,"asset_id":"c5db3a28","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"EM2L0:GEM:PTM_30","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null},{"id":71,"asset_id":"f4d767fc","occurred_at":"2026-08-28T00:00:00Z","event_type":"RECEIVED","from_status":null,"to_status":"INSTALLED","from_location":null,"to_location":"EM2L0:GEM:PTM_50","source":"IMPORT","confidence":null,"confirmed_by":"appsheet-import","counterparty":null,"note":null}]};
+</script>
+<script>
+/* =====================================================================
+   Vacuum Component Inventory
+   Single-file client. Event ledger is the source of truth; asset state
+   is derived. Storage goes through one adapter so the same UI can run
+   on window.storage, localStorage, or a Postgres API later.
+   ===================================================================== */
+
+const SEED = window.__SEED__;
+const KEY = 'vacinv:v1';
+
+/* ---------- storage adapter -------------------------------------- */
+const Store = (() => {
+  const hasWS = typeof window.storage?.get === 'function';
+  return {
+    mode: hasWS ? 'window.storage' : 'localStorage',
+    async load() {
+      try {
+        if (hasWS) {
+          const r = await window.storage.get(KEY);
+          return r ? JSON.parse(r.value) : null;
+        }
+        const raw = localStorage.getItem(KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    },
+    async save(db) {
+      const body = JSON.stringify(db);
+      try {
+        if (hasWS) await window.storage.set(KEY, body);
+        else localStorage.setItem(KEY, body);
+        return true;
+      } catch (e) { console.error('save failed', e); return false; }
+    },
+    async wipe() {
+      try {
+        if (hasWS) await window.storage.delete(KEY);
+        else localStorage.removeItem(KEY);
+      } catch (e) {}
+    }
+  };
+})();
+
+/* ---------- vocabularies ----------------------------------------- */
+const STATUS = {
+  IN_STOCK:    { label: 'In stock',        needsLoc: true,  terminal: false },
+  INSTALLED:   { label: 'Installed',       needsLoc: true,  terminal: false },
+  OUT_SERVICE: { label: 'Out for service', needsLoc: false, terminal: false },
+  LOANED:      { label: 'Loaned out',      needsLoc: false, terminal: false },
+  RETIRED:     { label: 'Retired',         needsLoc: false, terminal: true  }
+};
+
+const EVENT_LABEL = {
+  RECEIVED: 'Received', INSTALLED: 'Installed', REMOVED: 'Removed to stock',
+  MOVED: 'Moved', SENT_SERVICE: 'Sent for service',
+  RETURNED_SERVICE: 'Returned from service', CALIBRATED: 'Calibrated',
+  LOANED: 'Loaned out', RETURNED_LOAN: 'Loan returned', RETIRED: 'Retired',
+  CORRECTION: 'Corrected'
+};
+
+/* ---------- app state -------------------------------------------- */
+let db = null;
+let view = 'scan';
+let sel = null;          // selected asset id
+let scanQuery = '';
+let scanResults = null;
+let whereFilter = '';
+let stockFilter = '';
+let toastTimer = null;
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const canon = s => String(s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+const nowISO = () => new Date().toISOString();
+
+/* ---------- property tag format ----------------------------------
+   VAC-NNNN-C. The check character catches every single-character
+   error and every adjacent transposition of distinct digits, which
+   matters because a damaged QR gets typed by hand. */
+const TAG_ALPHABET = 'ABCDEFGHJKLMNPQRTUVWXY';
+function tagCheck(digits) {
+  let n = 0;
+  for (let i = 0; i < digits.length; i++)
+    n += (+digits[i]) * (i % 2 === 0 ? 3 : 7);
+  return TAG_ALPHABET[n % TAG_ALPHABET.length];
+}
+function tagStatus(raw) {
+  const t = String(raw || '').trim().toUpperCase();
+  if (!t) return { ok: false, reason: 'empty' };
+  const m = t.match(/^VAC-(\d{4})-([A-Z])$/);
+  if (!m) return { ok: false, reason: 'shape', tag: t };
+  if (m[2] !== tagCheck(m[1]))
+    return { ok: false, reason: 'check', tag: t, expected: `VAC-${m[1]}-${tagCheck(m[1])}` };
+  return { ok: true, tag: t };
+}
+
+/* A scanned QR carries the full hosted URL. Accept either that or a
+   bare tag, so the in-app scanner and the iOS Camera app agree. */
+function payloadToTag(raw) {
+  const s = String(raw || '').trim();
+  const frag = s.includes('#') ? s.slice(s.lastIndexOf('#') + 1) : s;
+  return decodeURIComponent(frag).trim().toUpperCase();
+}
+
+const comp = id => db.components.find(c => c.id === id);
+const loc = id => db.locations.find(l => l.id === id);
+const asset = id => db.assets.find(a => a.id === id);
+const assetsOf = cid => db.assets.filter(a => a.component_id === cid);
+const eventsOf = aid => db.events.filter(e => e.asset_id === aid)
+  .sort((x, y) => y.occurred_at.localeCompare(x.occurred_at) || y.id - x.id);
+
+function compLabel(c) {
+  // Several names already begin with the manufacturer ("Ebara EMT1300MCWB
+  // Turbo pump"), so prefixing unconditionally yields "Ebara Ebara ...".
+  const n = String(c.name).replace(/\s+/g, ' ').trim();
+  return canon(n).startsWith(canon(c.manufacturer))
+    ? n : `${c.manufacturer} ${n}`;
+}
+
+/* Confusable lookup: which component ids are edit-distance-1 twins. */
+function twinsOf(cid) {
+  const out = [];
+  for (const p of db.confusables) {
+    if (p.a === cid) out.push({ other: p.b, rad: p.rad_divergent });
+    if (p.b === cid) out.push({ other: p.a, rad: p.rad_divergent });
+  }
+  return out;
+}
+
+/* ---------- integrity checks (live, not stored) ------------------ */
+function violations() {
+  const v = [];
+  const slots = {};
+  for (const a of db.assets) {
+    const st = STATUS[a.status_code];
+    const c = comp(a.component_id);
+    if (st.needsLoc && !a.location_id)
+      v.push({ aid: a.id, sev: 'HIGH', text: `${st.label} with no location recorded.` });
+    if (a.status_code === 'INSTALLED' && a.location_id) {
+      const l = loc(a.location_id);
+      if (l && l.kind === 'STORAGE')
+        v.push({ aid: a.id, sev: 'HIGH', text: `Installed at a storage location (${l.label}).` });
+      (slots[a.location_id] ||= []).push(a.id);
+    }
+    if (!eventsOf(a.id).length)
+      v.push({ aid: a.id, sev: 'MEDIUM', text: 'No events recorded.' });
+    if (!a.property_tag && c && twinsOf(c.id).some(t => t.rad))
+      v.push({
+        aid: a.id, sev: 'HIGH',
+        text: 'Untagged unit of a rad-hard-confusable type. Apply a property tag.'
+      });
+  }
+  for (const [lid, ids] of Object.entries(slots))
+    if (ids.length > 1)
+      ids.slice(1).forEach(id => v.push({
+        aid: id, sev: 'CRITICAL',
+        text: `Beamline slot ${lid} is claimed by ${ids.length} units.`
+      }));
+  return v;
+}
+
+function flagCount() {
+  // Must equal the instance total shown on the Flags view, or the badge lies.
+  return violations().length +
+    db.assets.reduce((n, a) => n + (a.needs_review?.length || 0), 0);
+}
+
+/* ---------- character diff for the confusable gate --------------- */
+function diffPair(a, b) {
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0;
+  while (s < a.length - p && s < b.length - p &&
+         a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  const mid = x => x.slice(p, x.length - s);
+  const render = (str, midStr, otherMid) => {
+    let h = '';
+    for (const ch of str.slice(0, p)) h += `<i>${esc(ch)}</i>`;
+    if (midStr) for (const ch of midStr) h += `<i class="d">${esc(ch)}</i>`;
+    else if (otherMid) h += `<i class="gap">&nbsp;</i>`;
+    for (const ch of str.slice(str.length - s)) h += `<i>${esc(ch)}</i>`;
+    return h;
+  };
+  return [render(a, mid(a), mid(b)), render(b, mid(b), mid(a))];
+}
+
+/* ---------- committing events ------------------------------------ */
+async function commit(aid, {
+  type, toStatus, toLocation, note, counterparty,
+  source = 'MANUAL', confidence = null, confirmedBy = 'ipad-user'
+}) {
+  const a = asset(aid);
+  const ev = {
+    id: (db.events.reduce((m, e) => Math.max(m, e.id), 0) || 0) + 1,
+    asset_id: aid, occurred_at: nowISO(), event_type: type,
+    from_status: a.status_code, to_status: toStatus ?? a.status_code,
+    from_location: a.location_id,
+    to_location: toLocation === undefined ? a.location_id : toLocation,
+    source, confidence, confirmed_by: confirmedBy,
+    counterparty: counterparty || null, note: note || null
+  };
+  db.events.push(ev);
+  if (toStatus) a.status_code = toStatus;
+  if (toLocation !== undefined) a.location_id = toLocation;
+  a.last_event_at = ev.occurred_at;
+  await Store.save(db);
+  render();
+}
+
+/* ---------- resolve a scan / typed query ------------------------- */
+function resolve(q) {
+  // A scanned QR arrives as a URL; a typed entry arrives bare.
+  const asTag = payloadToTag(q);
+  const ts = tagStatus(asTag);
+  if (ts.ok) {
+    const hit = db.assets.filter(a => a.property_tag === ts.tag);
+    if (hit.length) return hit;
+    return { noSuchTag: ts.tag };
+  }
+  if (ts.reason === 'check') return { badCheck: ts };
+
+  const k = canon(q);
+  if (!k) return [];
+  const exactTag = db.assets.filter(a => canon(a.property_tag) === k);
+  if (exactTag.length) return exactTag;
+  const exact = db.assets.filter(a => a.canonical_serial === k);
+  if (exact.length) return exact;
+  const partial = db.assets.filter(a =>
+    a.canonical_serial.includes(k) || canon(a.property_tag).includes(k));
+  if (partial.length) return partial;
+  // fall back to part number / component name
+  const cids = db.components
+    .filter(c => c.canonical_pn.includes(k) ||
+                 canon(compLabel(c)).includes(k))
+    .map(c => c.id);
+  return db.assets.filter(a => cids.includes(a.component_id));
+}
+
+/* ---------- serial validation at intake -------------------------- */
+function validateSerial(cid, raw) {
+  const k = canon(raw);
+  const out = { block: [], warn: [] };
+  if (!k) { out.block.push('Enter a serial number.'); return out; }
+
+  if (db.assets.some(a => a.component_id === cid && a.canonical_serial === k))
+    out.block.push(`Serial ${raw} already exists for this component. ` +
+      'Serials are unique per component type — scan the existing record instead.');
+
+  const other = db.assets.find(a => a.canonical_serial === k && a.component_id !== cid);
+  if (other)
+    out.warn.push(`Serial ${raw} is also used by ${compLabel(comp(other.component_id))}. ` +
+      'Allowed across different manufacturers, but confirm you picked the right type.');
+
+  const sibs = assetsOf(cid);
+  // prefix conformance
+  const pre = sibs.map(a => (a.canonical_serial.match(/^[A-Z]+/) || [''])[0]);
+  if (pre.length >= 4) {
+    const counts = {};
+    pre.forEach(p => counts[p] = (counts[p] || 0) + 1);
+    const [mode, n] = Object.entries(counts).sort((x, y) => y[1] - x[1])[0];
+    const mine = (k.match(/^[A-Z]+/) || [''])[0];
+    if (mode && n >= pre.length - 1 && mine !== mode)
+      out.warn.push(`Siblings of this component use the prefix "${mode}". ` +
+        `This serial starts with "${mine || '(none)'}" — check for a dropped prefix.`);
+  }
+  // sequential-run adjacency
+  if (/^\d+$/.test(k)) {
+    const near = sibs.filter(a => /^\d+$/.test(a.canonical_serial))
+      .filter(a => Math.abs(+a.canonical_serial - +k) === 1);
+    if (near.length)
+      out.warn.push(`Adjacent to existing serial ${near[0].serial_number}. ` +
+        'These serials run sequentially, so a single-digit misread lands on a ' +
+        'real sibling unit. Verify digit by digit.');
+  }
+  // length conformance
+  const lens = new Set(sibs.map(a => a.canonical_serial.length));
+  if (sibs.length >= 3 && lens.size === 1 && !lens.has(k.length))
+    out.warn.push(`All ${sibs.length} existing units have ${[...lens][0]}-character ` +
+      `serials; this one has ${k.length}.`);
+
+  return out;
+}
+
+/* ---------- toast ------------------------------------------------ */
+function toast(msg, kind = '') {
+  clearTimeout(toastTimer);
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  el.setAttribute('role', 'status');
+  $('#layer').appendChild(el);
+  toastTimer = setTimeout(() => el.remove(), 3200);
+}
+
+/* ---------- sheet ------------------------------------------------ */
+let sheetState = null;
+function openSheet(cfg) { sheetState = cfg; render(); }
+function closeSheet() { sheetState = null; stopCamera(); render(); }
+
+/* =====================================================================
+   Views
+   ===================================================================== */
+
+function chip(code) {
+  return `<span class="chip s-${code}">${esc(STATUS[code].label)}</span>`;
+}
+
+function assetRow(a, opts = {}) {
+  const c = comp(a.component_id);
+  const l = a.location_id ? loc(a.location_id) : null;
+  const where = l ? l.label : '—';
+  return `<button class="lrow" data-open="${esc(a.id)}">
+    <span class="grow">
+      <span class="ser">${esc(a.serial_number)}</span>
+      <span class="meta">${esc(opts.showComp === false ? where : compLabel(c))}${
+        opts.showComp === false ? '' : ' · ' + esc(where)}</span>
+    </span>
+    ${chip(a.status_code)}
+  </button>`;
+}
+
+/* ---------------- SCAN ------------------------------------------- */
+function viewScan() {
+  const res = scanResults;
+  let body = '';
+
+  if (res && res.badCheck) {
+    body = `<div class="card"><div class="note bad"><span class="ni">■</span><span>
+      <strong>That tag fails its check character.</strong><br>
+      <span class="mono">${esc(res.badCheck.tag)}</span> is not a valid tag —
+      the correct check character for that number is
+      <span class="mono">${esc(res.badCheck.expected.slice(-1))}</span>, giving
+      <span class="mono">${esc(res.badCheck.expected)}</span>.
+      Re-read the label, or scan the QR instead of typing it.
+    </span></div></div>`;
+  } else if (res && res.noSuchTag) {
+    body = `<div class="card"><div class="empty">
+      <strong>Tag ${esc(res.noSuchTag)} is valid but unassigned</strong>
+      The tag format checks out, so it is a real tag from the printed sheet —
+      it just is not on a unit yet. Assign it while receiving, or open the unit
+      you are holding and apply it there.
+      <div class="btnrow" style="justify-content:center;margin-top:16px">
+        <button class="btn" data-go="tagging">Units awaiting a tag</button>
+        <button class="btn" data-go="receive">Receive a new unit</button>
+      </div>
+    </div></div>`;
+  } else if (res === null) {
+    body = `<div class="card">
+      <div class="note info"><span class="ni">›</span><span>
+        Scan a property tag or type a serial number. Partial serials match too.
+      </span></div>
+    </div>`;
+  } else if (!res.length) {
+    body = `<div class="card"><div class="empty">
+      <strong>No unit matches “${esc(scanQuery)}”</strong>
+      Check the serial, or receive it as a new unit.
+      <div class="btnrow" style="justify-content:center;margin-top:16px">
+        <button class="btn" data-go="receive">Receive a new unit</button>
+      </div>
+    </div></div>`;
+  } else if (res.length === 1) {
+    return assetDetail(res[0]);
+  } else {
+    body = `<div class="eyebrow" style="margin:0 0 8px">${res.length} matches</div>
+      <div class="list">${res.map(a => assetRow(a)).join('')}</div>`;
+  }
+
+  return `<h2 class="view">Scan</h2>
+    <p class="lede">Find a unit by tag or serial, then record what you did to it.</p>
+    <div class="card">
+      <div id="cam"></div>
+      <div class="field" style="margin-bottom:11px">
+        <label class="eyebrow" for="q">Tag or serial</label>
+        <input id="q" class="serial" type="text" inputmode="text"
+          autocapitalize="characters" autocomplete="off" spellcheck="false"
+          placeholder="VAC-0001-H or IT25156103" value="${esc(scanQuery)}">
+      </div>
+      <div class="btnrow">
+        <button class="btn primary grow" id="lookup">Look up</button>
+        <button class="btn" id="camBtn">Scan code</button>
+      </div>
+    </div>
+    ${body}`;
+}
+
+/* ---------------- ASSET DETAIL ----------------------------------- */
+function assetDetail(a) {
+  const c = comp(a.component_id);
+  const l = a.location_id ? loc(a.location_id) : null;
+  const cls = db.class_meta[c.class_code];
+  const st = a.status_code;
+  const twins = twinsOf(c.id);
+  const radTwin = twins.find(t => t.rad);
+
+  let gate = '';
+  if (radTwin) {
+    const other = comp(radTwin.other);
+    const [d1, d2] = diffPair(c.canonical_pn, other.canonical_pn);
+    gate = `<div class="gate">
+      <h3>Confusable part number</h3>
+      <p>This type differs from another in your catalog by a single character.</p>
+      <div class="diff">
+        <div class="diffline"><span class="tag">This unit</span><span class="pn">${d1}</span></div>
+        <div class="diffline"><span class="tag">Also stocked</span><span class="pn">${d2}</span></div>
+      </div>
+      <p class="radnote"><span>⚠</span><span>${esc(other.name)} is
+        ${other.rad_hardened ? 'radiation-hardened' : 'not radiation-hardened'}
+        and ${esc(c.name)} is
+        ${c.rad_hardened ? 'radiation-hardened' : 'not radiation-hardened'}.
+        Confirm by scanning the tag, not by eye.</span></p>
+      ${a.property_tag
+        ? `<div class="note ok" style="margin:0"><span class="ni">✓</span><span>
+             Tagged <span class="mono">${esc(a.property_tag)}</span> — scans are deterministic.
+           </span></div>`
+        : `<div class="btnrow"><button class="btn warn full" data-act="tag">
+             Apply a property tag</button></div>`}
+    </div>`;
+  }
+
+  const rev = a.needs_review ? `<div class="note warn"><span class="ni">!</span><span>
+      <strong>Needs review after import</strong><br>${a.needs_review.map(esc).join('<br>')}
+      <br><button class="btn ghost" data-act="clearreview"
+        style="min-height:36px;padding:0 12px;margin-top:9px">Mark reviewed</button>
+    </span></div>` : '';
+
+  const vio = violations().filter(v => v.aid === a.id);
+  const vioHtml = vio.map(v => `<div class="note bad"><span class="ni">${
+    v.sev === 'CRITICAL' ? '■' : '!'}</span><span>${esc(v.text)}</span></div>`).join('');
+
+  const acts = [];
+  if (st === 'IN_STOCK') {
+    acts.push(['install', 'primary', 'Install at a slot']);
+    acts.push(['move', '', 'Move within storage']);
+    acts.push(['service', 'warn', 'Send for service']);
+    acts.push(['loan', '', 'Loan out']);
+  } else if (st === 'INSTALLED') {
+    acts.push(['remove', 'primary', 'Remove to stock']);
+    acts.push(['moveslot', '', 'Move to another slot']);
+    acts.push(['service', 'warn', 'Send for service']);
+  } else if (st === 'OUT_SERVICE') {
+    acts.push(['backservice', 'primary', 'Return from service']);
+  } else if (st === 'LOANED') {
+    acts.push(['backloan', 'primary', 'Loan returned']);
+  }
+  if (cls.is_calibrated && st !== 'RETIRED') acts.push(['cal', '', 'Record calibration']);
+  if (st !== 'RETIRED') acts.push(['retire', 'danger', 'Retire']);
+
+  const hist = eventsOf(a.id);
+
+  return `<div class="row spread" style="margin-bottom:4px">
+      <button class="btn ghost" data-go="scan"
+        style="min-height:38px;padding:0 12px;margin-left:-12px">‹ Back</button>
+      ${chip(st)}
+    </div>
+    <h2 class="view mono" style="font-size:26px;letter-spacing:.04em">${esc(a.serial_number)}</h2>
+    <p class="lede" style="margin-bottom:14px">${esc(compLabel(c))}</p>
+
+    ${vioHtml}${rev}${gate}
+
+    <div class="card">
+      <dl class="kv">
+        <dt>Part number</dt><dd class="mono">${esc(c.part_number)}${
+          c.rad_hardened ? ' <span class="chip s-OUT_SERVICE" style="margin-left:6px">Rad-hard</span>' : ''}</dd>
+        <dt>Type</dt><dd>${esc(cls.label)}</dd>
+        <dt>Location</dt><dd>${l
+          ? `<span class="mono">${esc(l.canonical)}</span>${
+              l.kind === 'BEAMLINE' ? '' : ` <span class="eyebrow">storage</span>`}`
+          : '<span style="color:var(--faint)">Not recorded</span>'}</dd>
+        <dt>Property tag</dt><dd>${a.property_tag
+          ? `<span class="mono">${esc(a.property_tag)}</span>`
+          : `<button class="btn ghost" data-act="tag"
+               style="min-height:34px;padding:0 11px;margin-left:-11px">Apply tag</button>`}</dd>
+        ${a.import_note ? `<dt>Import note</dt><dd style="color:var(--dim)">${esc(a.import_note)}</dd>` : ''}
+      </dl>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:12px">Record an action</div>
+      <div class="btnrow">${acts.map(([k, cl, lbl]) =>
+        `<button class="btn ${cl}" data-act="${k}">${esc(lbl)}</button>`).join('')}</div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:10px">History · ${hist.length} events</div>
+      <ul class="hist">${hist.map(e => {
+        const parts = [];
+        if (e.to_status && e.to_status !== e.from_status)
+          parts.push(`${e.from_status ? STATUS[e.from_status].label + ' → ' : ''}${STATUS[e.to_status].label}`);
+        if (e.to_location !== e.from_location)
+          parts.push(`at ${e.to_location || '—'}`);
+        if (e.counterparty) parts.push(`with ${e.counterparty}`);
+        return `<li>
+          <span class="when">${esc(e.occurred_at.slice(0, 10))}</span>
+          <span class="grow"><span class="what">${esc(EVENT_LABEL[e.event_type] || e.event_type)}${
+            parts.length ? ' · ' + esc(parts.join(' · ')) : ''}</span>
+          <span class="prov">${esc(e.source)}${e.confidence != null
+            ? ' ' + e.confidence.toFixed(2) : ''} · ${esc(e.confirmed_by)}</span>
+          ${e.note ? `<span class="meta">${esc(e.note)}</span>` : ''}</span>
+        </li>`;
+      }).join('')}</ul>
+    </div>`;
+}
+
+/* ---------------- STOCK ----------------------------------------- */
+function viewStock() {
+  const q = canon(stockFilter);
+  const rows = db.components
+    .filter(c => !q || canon(compLabel(c)).includes(q) || c.canonical_pn.includes(q))
+    .map(c => {
+      const all = assetsOf(c.id);
+      const n = s => all.filter(a => a.status_code === s).length;
+      return { c, stock: n('IN_STOCK'), inst: n('INSTALLED'),
+               svc: n('OUT_SERVICE') + n('LOANED'), ret: n('RETIRED'), total: all.length };
+    })
+    .sort((a, b) => (a.stock < a.c.reorder_level ? -1 : 0) -
+                    (b.stock < b.c.reorder_level ? -1 : 0) ||
+                    compLabel(a.c).localeCompare(compLabel(b.c)));
+
+  const short = rows.filter(r => r.stock < r.c.reorder_level);
+
+  return `<h2 class="view">Stock</h2>
+    <p class="lede">On-hand counts are derived from unit status, not stored.
+      Tap a type to see its units.</p>
+    ${short.length ? `<div class="note warn"><span class="ni">!</span><span>
+      ${short.length} type${short.length > 1 ? 's' : ''} below reorder level.</span></div>` : ''}
+    <div class="field"><input type="text" id="stockq" placeholder="Filter by name or part number"
+      value="${esc(stockFilter)}" autocomplete="off"></div>
+    ${rows.map(r => {
+      const t = Math.max(r.total, 1);
+      const low = r.stock < r.c.reorder_level;
+      return `<button class="card tight" data-comp="${esc(r.c.id)}"
+        style="display:block;width:100%;text-align:left;border-color:${
+          low ? 'rgba(230,163,58,.35)' : 'var(--rule-soft)'}">
+        <div class="row spread">
+          <span class="grow">
+            <span style="font-weight:600">${esc(compLabel(r.c))}</span>
+            <span class="meta mono" style="display:block;font-size:12px;color:var(--dim)">
+              ${esc(r.c.part_number)}${r.c.rad_hardened ? ' · RAD-HARD' : ''}</span>
+          </span>
+          <span style="text-align:right;flex:0 0 auto">
+            <span class="mono" style="font-size:21px;color:${low ? 'var(--amber)' : 'var(--jade)'}">
+              ${r.stock}</span>
+            <span class="eyebrow" style="display:block">in stock${
+              low ? ` · min ${r.c.reorder_level}` : ''}</span>
+          </span>
+        </div>
+        <div class="meter">
+          <i class="k1" style="width:${r.stock / t * 100}%"></i>
+          <i class="k2" style="width:${r.inst / t * 100}%"></i>
+          <i class="k3" style="width:${r.svc / t * 100}%"></i>
+        </div>
+        <div class="eyebrow" style="margin-top:7px">
+          ${r.inst} installed · ${r.svc} out · ${r.ret} retired · ${r.total} total
+        </div>
+      </button>`;
+    }).join('') || `<div class="card"><div class="empty">
+      <strong>Nothing matches that filter</strong>Clear it to see all types.</div></div>`}`;
+}
+
+function viewComponent(cid) {
+  const c = comp(cid);
+  const all = assetsOf(cid).sort((a, b) =>
+    a.status_code.localeCompare(b.status_code) ||
+    a.serial_number.localeCompare(b.serial_number));
+  const twins = twinsOf(cid);
+  return `<div class="row spread" style="margin-bottom:4px">
+      <button class="btn ghost" data-go="stock"
+        style="min-height:38px;padding:0 12px;margin-left:-12px">‹ Stock</button>
+    </div>
+    <h2 class="view">${esc(c.name)}</h2>
+    <p class="lede">${esc(c.manufacturer)} · <span class="mono">${esc(c.part_number)}</span>${
+      c.description ? '<br>' + esc(c.description) : ''}</p>
+    ${twins.map(t => {
+      const o = comp(t.other);
+      const [d1, d2] = diffPair(c.canonical_pn, o.canonical_pn);
+      return `<div class="gate">
+        <h3>Confusable with ${esc(o.name)}</h3>
+        <p>One character apart.${t.rad ? ' One of the two is radiation-hardened.' : ''}</p>
+        <div class="diff">
+          <div class="diffline"><span class="tag">${esc(c.name.slice(0, 14))}</span><span class="pn">${d1}</span></div>
+          <div class="diffline"><span class="tag">${esc(o.name.slice(0, 14))}</span><span class="pn">${d2}</span></div>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--dim)">Units of either type must be
+          identified by property tag. Visual and OCR selection is blocked.</p>
+      </div>`;
+    }).join('')}
+    <div class="list">${all.map(a => assetRow(a, { showComp: false })).join('') ||
+      '<div class="empty"><strong>No units recorded</strong>Receive one to start.</div>'}</div>`;
+}
+
+/* ---------------- WHERE ----------------------------------------- */
+function viewWhere() {
+  const q = canon(whereFilter);
+  const beam = db.locations.filter(l => l.kind === 'BEAMLINE')
+    .sort((a, b) => a.canonical.localeCompare(b.canonical));
+  const store = db.locations.filter(l => l.kind === 'STORAGE');
+  const unplaced = db.assets.filter(a => !a.location_id &&
+    a.status_code !== 'RETIRED');
+
+  const block = (l) => {
+    const here = db.assets.filter(a => a.location_id === l.id &&
+      a.status_code !== 'RETIRED');
+    if (q && !canon(l.canonical).includes(q) &&
+        !here.some(a => a.canonical_serial.includes(q))) return '';
+    return `<div class="card tight">
+      <div class="row spread" style="margin-bottom:${here.length ? '9px' : '0'}">
+        <span class="mono grow" style="font-size:14.5px">${esc(l.canonical)}</span>
+        <span class="eyebrow">${here.length ? here.length + ' unit' + (here.length > 1 ? 's' : '') : 'empty'}</span>
+      </div>
+      ${here.map(a => `<button class="lrow" data-open="${esc(a.id)}"
+        style="padding:9px 0;border-color:var(--rule-soft)">
+        <span class="grow"><span class="ser">${esc(a.serial_number)}</span>
+        <span class="meta">${esc(compLabel(comp(a.component_id)))}</span></span>
+        ${chip(a.status_code)}</button>`).join('')}
+    </div>`;
+  };
+
+  return `<h2 class="view">Where</h2>
+    <p class="lede">Every canonical slot and what is in it. Names follow
+      <span class="mono">AREA:SYS:DEV_NN</span> — the app will not store
+      anything that breaks that shape.</p>
+    <div class="row" style="gap:9px;align-items:flex-start">
+      <div class="field grow" style="margin-bottom:14px"><input type="text" id="whereq"
+        placeholder="Filter by slot or serial" value="${esc(whereFilter)}" autocomplete="off"></div>
+      <button class="btn" id="addslot" style="flex:0 0 auto">Add a slot</button>
+    </div>
+    <div class="eyebrow" style="margin:16px 0 8px">Beamline slots · ${beam.length}</div>
+    ${beam.map(block).join('')}
+    <div class="eyebrow" style="margin:20px 0 8px">Storage · ${store.length}</div>
+    ${store.map(block).join('')}
+    ${unplaced.length ? `<div class="eyebrow" style="margin:20px 0 8px">
+      No location recorded · ${unplaced.length}</div>
+      <div class="note warn"><span class="ni">!</span><span>These units exist but
+        the app cannot say where they are. That is the gap worth closing first.</span></div>
+      <div class="list">${unplaced.map(a => assetRow(a)).join('')}</div>` : ''}`;
+}
+
+/* ---------------- RECEIVE --------------------------------------- */
+let recv = { cid: '', serial: '', tag: '', attested: false };
+
+function viewReceive() {
+  const c = recv.cid ? comp(recv.cid) : null;
+  const v = c ? validateSerial(c.id, recv.serial) : { block: [], warn: [] };
+  const twins = c ? twinsOf(c.id) : [];
+  const radTwin = twins.find(t => t.rad);
+  const needsAttest = !!radTwin;
+  const ready = c && recv.serial && !v.block.length &&
+    (!needsAttest || (recv.attested && recv.tag));
+
+  let gate = '';
+  if (radTwin && c) {
+    const o = comp(radTwin.other);
+    const [d1, d2] = diffPair(c.canonical_pn, o.canonical_pn);
+    gate = `<div class="gate">
+      <h3>Confirm by scan, not by eye</h3>
+      <p>The type you selected is one character from another type you stock, and
+         the two differ in radiation hardening.</p>
+      <div class="diff">
+        <div class="diffline"><span class="tag">Selected</span><span class="pn">${d1}</span></div>
+        <div class="diffline"><span class="tag">Other</span><span class="pn">${d2}</span></div>
+      </div>
+      <div class="field">
+        <label class="eyebrow" for="rtag">Property tag (required)</label>
+        <input id="rtag" class="serial" type="text" autocapitalize="characters"
+          autocomplete="off" placeholder="SLAC-VAC-0001" value="${esc(recv.tag)}">
+      </div>
+      <label class="attest">
+        <input type="checkbox" id="rattest" ${recv.attested ? 'checked' : ''}>
+        <span>I read the part number off the unit's own nameplate and it matches
+          <span class="mono">${esc(c.part_number)}</span>.</span>
+      </label>
+    </div>`;
+  }
+
+  return `<h2 class="view">Receive</h2>
+    <p class="lede">One verified human read at intake, then a tag. Every scan
+      after this is deterministic.</p>
+    <div class="card">
+      <div class="field">
+        <label class="eyebrow" for="rcomp">Component type</label>
+        <select id="rcomp">
+          <option value="">Select a type…</option>
+          ${db.components.sort((a, b) => compLabel(a).localeCompare(compLabel(b)))
+            .map(x => `<option value="${esc(x.id)}" ${x.id === recv.cid ? 'selected' : ''}
+              >${esc(compLabel(x))} — ${esc(x.part_number)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field">
+        <label class="eyebrow" for="rser">Vendor serial number</label>
+        <input id="rser" class="serial" type="text" autocapitalize="characters"
+          autocomplete="off" spellcheck="false" placeholder="IT25226145"
+          value="${esc(recv.serial)}">
+      </div>
+    </div>
+    ${gate}
+    ${recv.serial ? v.block.map(m =>
+      `<div class="note bad"><span class="ni">■</span><span>${esc(m)}</span></div>`).join('') : ''}
+    ${v.warn.map(m => `<div class="note warn"><span class="ni">!</span><span>${esc(m)}</span></div>`).join('')}
+    <button class="btn primary full" id="rsave" ${ready ? '' : 'disabled'}>
+      ${!c ? 'Select a component type'
+        : !recv.serial ? 'Enter the serial number'
+        : v.block.length ? 'Resolve the error above'
+        : needsAttest && !recv.tag ? 'Apply a property tag to continue'
+        : needsAttest && !recv.attested ? 'Confirm the nameplate reading to continue'
+        : 'Add unit to stock'}</button>`;
+}
+
+/* ---------------- FLAGS ----------------------------------------- */
+function viewFlags() {
+  const vio = violations();
+  const rev = db.assets.filter(a => a.needs_review);
+  const order = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
+
+  // 91 flat rows reads as 91 unrelated problems. Grouping by issue shows
+  // what it actually is: a handful of systemic gaps with many instances.
+  const groups = {};
+  for (const v of vio) {
+    const g = (groups[v.text] ||= { sev: v.sev, text: v.text, ids: [] });
+    g.ids.push(v.aid);
+    if (order[v.sev] < order[g.sev]) g.sev = v.sev;
+  }
+  for (const a of rev) for (const r of a.needs_review) {
+    const key = r.replace(/\b[A-Z0-9:_]{4,}\b/g, '…').replace(/\d+/g, 'N');
+    const g = (groups[key] ||= { sev: 'REVIEW', text: r, ids: [] });
+    g.ids.push(a.id);
+  }
+  const list = Object.values(groups).sort((a, b) =>
+    (order[a.sev] ?? 3) - (order[b.sev] ?? 3) || b.ids.length - a.ids.length);
+
+  const total = vio.length + rev.reduce((n, a) => n + a.needs_review.length, 0);
+
+  return `<h2 class="view">Flags</h2>
+    <p class="lede">Live integrity checks plus anything the import refused to guess,
+      grouped by cause. ${total} instances across ${list.length} issues.</p>
+    ${!list.length ? `<div class="card"><div class="empty">
+      <strong>No open flags</strong>Every unit has a location, a status, and a history.
+    </div></div>` : ''}
+    ${list.map((g, i) => `<div class="card tight">
+      <div class="row spread" style="gap:11px">
+        <span class="grow" style="font-size:13.5px">${esc(g.text)}</span>
+        <span class="chip ${g.sev === 'CRITICAL' ? 's-RETIRED'
+          : g.sev === 'HIGH' ? 's-OUT_SERVICE' : 's-REVIEW'}"
+          style="flex:0 0 auto">${esc(g.sev)} · ${g.ids.length}</span>
+      </div>
+      <div class="row wrap-r" style="gap:7px;margin-top:11px">
+        ${g.ids.slice(0, 14).map(id => `<button class="btn ghost mono"
+          data-open="${esc(id)}" style="min-height:34px;padding:0 10px;font-size:12.5px"
+          >${esc(asset(id).serial_number)}</button>`).join('')}
+        ${g.ids.length > 14 ? `<span class="eyebrow" style="align-self:center"
+          >+${g.ids.length - 14} more</span>` : ''}
+      </div>
+    </div>`).join('')}`;
+}
+
+/* ---------------- TAGGING --------------------------------------- */
+function viewTagging() {
+  const untagged = db.assets.filter(a => !a.property_tag &&
+    a.status_code !== 'RETIRED');
+  const tagged = db.assets.filter(a => a.property_tag).length;
+  const risky = untagged.filter(a => twinsOf(a.component_id).some(t => t.rad));
+
+  // Group by where the unit is, because tagging is a walk, not a queue.
+  const groups = {};
+  for (const a of untagged) {
+    const k = a.location_id || '__none__';
+    (groups[k] ||= []).push(a);
+  }
+
+  return `<h2 class="view">Tagging</h2>
+    <p class="lede">Print one label, stick it on, confirm it here, then move to the
+      next unit. Never pre-apply a batch — a tag on the wrong pump makes the app
+      confidently wrong.</p>
+    <div class="card">
+      <div class="row spread">
+        <span class="grow"><span class="eyebrow">Tagged</span>
+          <span class="mono" style="display:block;font-size:23px;color:var(--jade)"
+            >${tagged} / ${tagged + untagged.length}</span></span>
+        <span class="grow"><span class="eyebrow">Rad-confusable, untagged</span>
+          <span class="mono" style="display:block;font-size:23px;color:${
+            risky.length ? 'var(--rust)' : 'var(--jade)'}">${risky.length}</span></span>
+      </div>
+      <div class="meter"><i class="k1" style="width:${
+        tagged / Math.max(tagged + untagged.length, 1) * 100}%"></i></div>
+    </div>
+    ${risky.length ? `<div class="note bad"><span class="ni">■</span><span>
+      ${risky.length} untagged units are of a type one character from another that
+      differs in radiation hardening. Tag these first.</span></div>` : ''}
+    ${!untagged.length ? `<div class="card"><div class="empty">
+      <strong>Every unit is tagged</strong>Scans are now deterministic.</div></div>` : ''}
+    ${Object.entries(groups).sort().map(([k, list]) => `
+      <div class="eyebrow" style="margin:18px 0 8px">${
+        k === '__none__' ? 'No location recorded' : esc(k)} · ${list.length}</div>
+      <div class="list">${list.map(a => {
+        const c = comp(a.component_id);
+        const rad = twinsOf(c.id).some(t => t.rad);
+        return `<button class="lrow" data-tagnow="${esc(a.id)}">
+          <span class="grow"><span class="ser">${esc(a.serial_number)}</span>
+          <span class="meta">${esc(compLabel(c))}</span></span>
+          ${a.tag_printed ? `<span class="chip s-REVIEW mono"
+            >${esc(a.tag_printed)}</span>` : ''}
+          ${rad ? '<span class="chip s-RETIRED">Rad</span>' : ''}
+        </button>`;
+      }).join('')}</div>`).join('')}`;
+}
+
+/* ---------------- DATA / settings ------------------------------- */
+function viewData() {
+  return `<h2 class="view">Data</h2>
+    <p class="lede">This build keeps everything on this device via
+      <span class="mono">${esc(Store.mode)}</span>. Export before you switch devices.</p>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:12px">Export</div>
+      <div class="btnrow">
+        <button class="btn" id="expjson">Full ledger (JSON)</button>
+        <button class="btn" id="expcsv">Units (CSV)</button>
+        <button class="btn" id="expev">Events (CSV)</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:8px">Counts</div>
+      <dl class="kv">
+        <dt>Component types</dt><dd class="mono">${db.components.length}</dd>
+        <dt>Units</dt><dd class="mono">${db.assets.length}</dd>
+        <dt>Events</dt><dd class="mono">${db.events.length}</dd>
+        <dt>Locations</dt><dd class="mono">${db.locations.length}</dd>
+        <dt>Open flags</dt><dd class="mono">${flagCount()}</dd>
+      </dl>
+    </div>
+    <div class="card" style="border-color:rgba(217,97,76,.3)">
+      <div class="eyebrow" style="margin-bottom:8px">Reset</div>
+      <p style="margin:0 0 13px;font-size:13.5px;color:var(--dim)">
+        Discards every event recorded on this device and reloads the imported
+        AppSheet data.</p>
+      <button class="btn danger" id="reset">Reset to imported data</button>
+    </div>`;
+}
+
+/* =====================================================================
+   Action sheets, camera, export, wiring, boot
+   ===================================================================== */
+
+function locOptions(kind, exclude) {
+  const busy = new Set(db.assets
+    .filter(a => a.status_code === 'INSTALLED' && a.id !== exclude)
+    .map(a => a.location_id));
+  return db.locations.filter(l => l.kind === kind)
+    .sort((a, b) => a.canonical.localeCompare(b.canonical))
+    .map(l => {
+      const taken = kind === 'BEAMLINE' && busy.has(l.id);
+      return `<option value="${esc(l.id)}" ${taken ? 'disabled' : ''}>${
+        esc(l.canonical)}${taken ? ' — occupied' : ''}</option>`;
+    }).join('');
+}
+
+const PV_RE = /^[A-Z]{2}[0-9][A-Z][0-9]:[A-Z]{2,4}:[A-Z]{2,4}_[0-9]{1,3}$/;
+
+/* Adding a location is the one place the controlled vocabulary grows.
+   It grows through a shape check, never through free text. */
+function addSlotSheet() {
+  return {
+    title: 'Add a location',
+    sub: 'Beamline slots must match AREA:SYS:DEV_NN. Anything else is rejected, ' +
+         'which is what keeps EM2L0 from becoming EM2LO.',
+    fields: `<div class="field"><label class="eyebrow" for="f_kind">Kind</label>
+      <select id="f_kind"><option value="BEAMLINE">Beamline slot</option>
+      <option value="STORAGE">Storage</option></select></div>
+      <div class="field"><label class="eyebrow" for="f_can">Name</label>
+      <input id="f_can" class="serial" type="text" autocapitalize="characters"
+        autocomplete="off" spellcheck="false" placeholder="EM2L0:GEM:PTM_40"></div>
+      <div class="note info" style="margin-bottom:0"><span class="ni">›</span><span>
+        Existing areas: ${[...new Set(db.locations.filter(l => l.kind === 'BEAMLINE')
+          .map(l => l.canonical.split(':')[0]))].join(', ') || 'none yet'}</span></div>`,
+    cta: 'Add location',
+    read: () => ({ kind: $('#f_kind').value, can: $('#f_can').value.trim().toUpperCase() }),
+    check: d => {
+      if (!d.can) return 'Enter a name.';
+      if (db.locations.some(l => l.canonical === d.can))
+        return `${d.can} already exists.`;
+      if (d.kind === 'BEAMLINE' && !PV_RE.test(d.can))
+        return `${d.can} does not match AREA:SYS:DEV_NN — for example ` +
+               'EM2L0:GEM:PTM_40. Check for a letter O standing in for a zero.';
+      return null;
+    },
+    apply: d => ({ _newLoc: d })
+  };
+}
+
+const SHEETS = {
+  install: a => ({
+    title: 'Install at a slot',
+    sub: 'A beamline slot holds one unit. Occupied slots are unselectable.',
+    fields: `<div class="field"><label class="eyebrow" for="f_loc">Beamline slot</label>
+      <select id="f_loc"><option value="">Select a slot…</option>
+      ${locOptions('BEAMLINE', a.id)}</select></div>
+      <div class="field"><label class="eyebrow" for="f_note">Note (optional)</label>
+      <textarea id="f_note" placeholder="Replacing leaking sensor"></textarea></div>`,
+    cta: 'Install',
+    read: () => ({ toLocation: $('#f_loc').value, note: $('#f_note').value }),
+    check: d => d.toLocation ? null : 'Select a slot.',
+    apply: d => ({ type: 'INSTALLED', toStatus: 'INSTALLED', ...d })
+  }),
+  moveslot: a => ({ ...SHEETS.install(a), title: 'Move to another slot',
+    cta: 'Move', apply: d => ({ type: 'MOVED', toStatus: 'INSTALLED', ...d }) }),
+  remove: a => ({
+    title: 'Remove to stock',
+    sub: 'Frees the slot and returns the unit to a storage location.',
+    fields: `<div class="field"><label class="eyebrow" for="f_loc">Storage location</label>
+      <select id="f_loc"><option value="">Select…</option>${locOptions('STORAGE')}</select></div>
+      <div class="field"><label class="eyebrow" for="f_note">Why was it removed?</label>
+      <textarea id="f_note" placeholder="Bearing noise"></textarea></div>`,
+    cta: 'Remove to stock',
+    read: () => ({ toLocation: $('#f_loc').value, note: $('#f_note').value }),
+    check: d => d.toLocation ? null : 'Select a storage location.',
+    apply: d => ({ type: 'REMOVED', toStatus: 'IN_STOCK', ...d })
+  }),
+  move: a => ({
+    title: 'Move within storage', sub: '',
+    fields: `<div class="field"><label class="eyebrow" for="f_loc">Storage location</label>
+      <select id="f_loc"><option value="">Select…</option>${locOptions('STORAGE')}</select></div>`,
+    cta: 'Move',
+    read: () => ({ toLocation: $('#f_loc').value }),
+    check: d => d.toLocation ? null : 'Select a location.',
+    apply: d => ({ type: 'MOVED', ...d })
+  }),
+  service: a => ({
+    title: 'Send for service',
+    sub: 'Removes the unit from available stock until it comes back.',
+    fields: `<div class="field"><label class="eyebrow" for="f_cp">Sent to</label>
+      <input id="f_cp" type="text" placeholder="Ebara service"></div>
+      <div class="field"><label class="eyebrow" for="f_note">Reason</label>
+      <textarea id="f_note" placeholder="Scheduled bearing service"></textarea></div>`,
+    cta: 'Send for service',
+    read: () => ({ counterparty: $('#f_cp').value, note: $('#f_note').value }),
+    check: () => null,
+    apply: d => ({ type: 'SENT_SERVICE', toStatus: 'OUT_SERVICE', toLocation: null, ...d })
+  }),
+  backservice: a => ({
+    title: 'Return from service', sub: '',
+    fields: `<div class="field"><label class="eyebrow" for="f_loc">Put it where?</label>
+      <select id="f_loc"><option value="">Select…</option>${locOptions('STORAGE')}</select></div>
+      <div class="field"><label class="eyebrow" for="f_note">What was done</label>
+      <textarea id="f_note"></textarea></div>`,
+    cta: 'Return to stock',
+    read: () => ({ toLocation: $('#f_loc').value, note: $('#f_note').value }),
+    check: d => d.toLocation ? null : 'Select a location.',
+    apply: d => ({ type: 'RETURNED_SERVICE', toStatus: 'IN_STOCK', ...d })
+  }),
+  loan: a => ({
+    title: 'Loan out',
+    sub: 'Replaces notes like “XPP borrow” with a tracked custody record.',
+    fields: `<div class="field"><label class="eyebrow" for="f_cp">Loaned to</label>
+      <input id="f_cp" type="text" placeholder="XPP"></div>
+      <div class="field"><label class="eyebrow" for="f_note">Note</label>
+      <textarea id="f_note"></textarea></div>`,
+    cta: 'Record loan',
+    read: () => ({ counterparty: $('#f_cp').value, note: $('#f_note').value }),
+    check: d => d.counterparty ? null : 'Name who has it.',
+    apply: d => ({ type: 'LOANED', toStatus: 'LOANED', toLocation: null, ...d })
+  }),
+  backloan: a => ({
+    title: 'Loan returned', sub: '',
+    fields: `<div class="field"><label class="eyebrow" for="f_loc">Put it where?</label>
+      <select id="f_loc"><option value="">Select…</option>${locOptions('STORAGE')}</select></div>`,
+    cta: 'Return to stock',
+    read: () => ({ toLocation: $('#f_loc').value }),
+    check: d => d.toLocation ? null : 'Select a location.',
+    apply: d => ({ type: 'RETURNED_LOAN', toStatus: 'IN_STOCK', ...d })
+  }),
+  cal: a => {
+    const c = comp(a.component_id);
+    const iv = db.class_meta[c.class_code].cal_interval_days || 365;
+    const today = new Date().toISOString().slice(0, 10);
+    const due = new Date(Date.now() + iv * 86400000).toISOString().slice(0, 10);
+    return {
+      title: 'Record calibration',
+      sub: `Interval for this type is ${iv} days.`,
+      fields: `<div class="field"><label class="eyebrow" for="f_on">Performed on</label>
+        <input id="f_on" type="date" value="${today}"></div>
+        <div class="field"><label class="eyebrow" for="f_due">Next due</label>
+        <input id="f_due" type="date" value="${due}"></div>
+        <div class="field"><label class="eyebrow" for="f_note">Certificate / by whom</label>
+        <textarea id="f_note"></textarea></div>`,
+      cta: 'Record calibration',
+      read: () => ({ on: $('#f_on').value, due: $('#f_due').value, note: $('#f_note').value }),
+      check: d => (d.on && d.due && d.due > d.on) ? null : 'Next due must be after the date performed.',
+      apply: d => ({ type: 'CALIBRATED',
+        note: `cal ${d.on}, due ${d.due}${d.note ? ' — ' + d.note : ''}` })
+    };
+  },
+  retire: a => ({
+    title: 'Retire this unit',
+    sub: 'Terminal. The unit stays in the record with its full history, but ' +
+         'can never be installed again.',
+    fields: `<div class="field"><label class="eyebrow" for="f_note">Reason</label>
+      <textarea id="f_note" placeholder="Failed calibration, filament open"></textarea></div>`,
+    cta: 'Retire',
+    danger: true,
+    read: () => ({ note: $('#f_note').value }),
+    check: d => d.note ? null : 'A retirement needs a reason on the record.',
+    apply: d => ({ type: 'RETIRED', toStatus: 'RETIRED', toLocation: null, ...d })
+  }),
+  tag: a => ({
+    title: 'Apply a property tag',
+    sub: a.tag_printed
+      ? `The printed sheet assigns ${a.tag_printed} to this unit. Scan the sticker `
+        + 'you actually stuck on rather than typing it.'
+      : 'Scan the sticker you just applied.',
+    fields: `<div class="field"><label class="eyebrow" for="f_tag">Tag</label>
+      <input id="f_tag" class="serial" type="text" autocapitalize="characters"
+        autocomplete="off" spellcheck="false" placeholder="VAC-0001-H"
+        value="${esc(a.property_tag || a.tag_printed || '')}"></div>
+      <div class="btnrow" style="margin-bottom:14px">
+        <button class="btn" id="tagScan">Scan the sticker</button>
+      </div>
+      <div id="camTag"></div>`,
+    cta: 'Save tag',
+    read: () => ({ tag: payloadToTag($('#f_tag').value) }),
+    check: d => {
+      const ts = tagStatus(d.tag);
+      if (!ts.ok) {
+        if (ts.reason === 'empty') return 'Scan or enter a tag.';
+        if (ts.reason === 'check')
+          return `${ts.tag} fails its check character — for that number the tag `
+               + `should be ${ts.expected}. Re-read the sticker.`;
+        return `${d.tag} is not a VAC-NNNN-C tag.`;
+      }
+      if (db.assets.some(x => x.id !== a.id && x.property_tag === ts.tag))
+        return `${ts.tag} is already on another unit. Tags must be unique.`;
+      if (a.tag_printed && ts.tag !== a.tag_printed)
+        return `The sheet assigned ${a.tag_printed} to this unit but you scanned `
+             + `${ts.tag}. Either you are holding a different unit or the sticker `
+             + 'went on the wrong one. Resolve that before saving.';
+      return null;
+    },
+    apply: d => ({ type: 'CORRECTION',
+      note: `property tag set to ${tagStatus(d.tag).tag}`,
+      _tag: tagStatus(d.tag).tag })
+  })
+};
+
+function renderSheet() {
+  if (!sheetState) return '';
+  const { cfg } = sheetState;
+  return `<div class="scrim" data-scrim="1"><div class="sheet" role="dialog" aria-modal="true">
+    <h3>${esc(cfg.title)}</h3>
+    ${cfg.sub ? `<p class="sub">${esc(cfg.sub)}</p>` : '<div style="height:14px"></div>'}
+    ${cfg.fields}
+    <div id="sheetErr"></div>
+    <div class="btnrow" style="margin-top:6px">
+      <button class="btn ${cfg.danger ? 'danger' : 'primary'} grow" id="sheetOk">${esc(cfg.cta)}</button>
+      <button class="btn ghost" id="sheetCancel">Cancel</button>
+    </div>
+  </div></div>`;
+}
+
+/* ---------- camera / barcode ------------------------------------- */
+let camStop = null;
+function stopCamera(target) {
+  if (camStop) { try { camStop(); } catch (e) {} camStop = null; }
+  for (const t of target ? [target] : ['#cam', '#camTag']) {
+    const el = $(t); if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+  }
+}
+
+async function startCamera(target = '#cam', onResult = null) {
+  const box = $(target);
+  if (!box) return;
+  if (camStop) { stopCamera(); return; }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    toast('This browser has no camera access. Type the serial instead.', 'bad');
+    return;
+  }
+  if (!window.isSecureContext) {
+    toast('Camera needs an https page. Host the file, then scan.', 'bad');
+    return;
+  }
+
+  box.style.display = 'block';
+  box.innerHTML = '<video playsinline muted></video>';
+  const video = box.querySelector('video');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } }, audio: false
+    });
+  } catch (e) {
+    box.style.display = 'none'; box.innerHTML = '';
+    toast('Camera permission denied. Type the serial instead.', 'bad');
+    return;
+  }
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+
+  let live = true;
+  camStop = () => { live = false; stream.getTracks().forEach(t => t.stop()); };
+
+  const onHit = txt => {
+    if (!live) return;
+    const keep = onResult;
+    stopCamera(target);
+    if (keep) { keep(txt); return; }
+    scanQuery = txt;
+    scanResults = resolve(txt);
+    if (Array.isArray(scanResults) && scanResults.length === 1)
+      sel = scanResults[0].id;
+    toast(`Scanned ${payloadToTag(txt)}`, 'ok');
+    render();
+  };
+
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new window.BarcodeDetector();
+      const tick = async () => {
+        if (!live) return;
+        try {
+          const codes = await det.detect(video);
+          if (codes.length && codes[0].rawValue) return onHit(codes[0].rawValue.trim());
+        } catch (e) {}
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      return;
+    } catch (e) { /* fall through */ }
+  }
+
+  // Safari has no BarcodeDetector. Try a CDN decoder; degrade honestly.
+  try {
+    await new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+      setTimeout(rej, 6000);
+    });
+    const cv = document.createElement('canvas');
+    const ctx = cv.getContext('2d');
+    const tick = () => {
+      if (!live) return;
+      if (video.videoWidth) {
+        cv.width = video.videoWidth; cv.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const d = ctx.getImageData(0, 0, cv.width, cv.height);
+        const r = window.jsQR?.(d.data, cv.width, cv.height);
+        if (r?.data) return onHit(r.data.trim());
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  } catch (e) {
+    stopCamera();
+    toast('No barcode decoder available offline. Type the serial instead.', 'bad');
+  }
+}
+
+/* ---------- export ---------------------------------------------- */
+function download(name, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(`Exported ${name}`, 'ok');
+}
+const csvCell = v => {
+  const s = v == null ? '' : String(v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+const toCSV = (cols, rows) =>
+  [cols.join(','), ...rows.map(r => cols.map(c => csvCell(r[c])).join(','))].join('\n');
+
+/* ---------- render ---------------------------------------------- */
+const NAV = [
+  ['scan', '⌗', 'Scan'], ['stock', '▦', 'Stock'], ['where', '◈', 'Where'],
+  ['receive', '＋', 'Receive'], ['tagging', '◫', 'Tagging'],
+  ['flags', '⚑', 'Flags'], ['data', '⛁', 'Data']
+];
+
+function render() {
+  const flags = flagCount();
+  const untagged = db.assets.filter(a => !a.property_tag &&
+    a.status_code !== 'RETIRED').length;
+  let content;
+  if (view === 'scan' && sel && asset(sel)) content = assetDetail(asset(sel));
+  else if (view === 'comp' && sel) content = viewComponent(sel);
+  else if (view === 'stock') content = viewStock();
+  else if (view === 'where') content = viewWhere();
+  else if (view === 'receive') content = viewReceive();
+  else if (view === 'tagging') content = viewTagging();
+  else if (view === 'flags') content = viewFlags();
+  else if (view === 'data') content = viewData();
+  else content = viewScan();
+
+  const navView = view === 'comp' ? 'stock' : view;
+
+  $('#root').innerHTML = `<div class="shell">
+    <nav class="rail">
+      <div class="brand">
+        <h1>Vacuum Inventory</h1>
+        <div class="sub">LCLS beamline components</div>
+      </div>
+      <div class="nav">
+        ${NAV.map(([k, ico, lbl]) => `<button data-go="${k}"
+          ${navView === k ? 'aria-current="page"' : ''}
+          class="${k === 'flags' && flags ? 'alarm' : ''}">
+          <span class="ico">${ico}</span><span>${lbl}</span>
+          ${k === 'flags' && flags ? `<span class="cnt">${flags}</span>` : ''}
+          ${k === 'stock' ? `<span class="cnt">${db.assets.length}</span>` : ''}
+          ${k === 'tagging' && untagged ? `<span class="cnt">${untagged}</span>` : ''}
+        </button>`).join('')}
+      </div>
+      <div class="railfoot eyebrow">${esc(Store.mode)}</div>
+    </nav>
+    <main class="main"><div class="wrap">${content}</div></main>
+  </div>${renderSheet()}`;
+
+  wire();
+}
+
+/* ---------- wiring ---------------------------------------------- */
+function wire() {
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    stopCamera();
+    view = b.dataset.go; sel = null;
+    if (view === 'scan') { scanResults = null; scanQuery = ''; }
+    render();
+  });
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+    stopCamera(); view = 'scan'; sel = b.dataset.open; render();
+    $('.main').scrollTop = 0;
+  });
+  document.querySelectorAll('[data-tagnow]').forEach(b => b.onclick = () => {
+    sel = b.dataset.tagnow;
+    openSheet({ cfg: SHEETS.tag(asset(sel)), aid: sel });
+  });
+  document.querySelectorAll('[data-comp]').forEach(b => b.onclick = () => {
+    view = 'comp'; sel = b.dataset.comp; render(); $('.main').scrollTop = 0;
+  });
+
+  const q = $('#q');
+  if (q) {
+    const go = () => {
+      scanQuery = q.value.trim();
+      scanResults = resolve(scanQuery);
+      if (scanResults.length === 1) sel = scanResults[0].id;
+      render();
+    };
+    q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    if ($('#lookup')) $('#lookup').onclick = go;
+    if ($('#camBtn')) $('#camBtn').onclick = startCamera;
+  }
+
+  const sq = $('#stockq');
+  if (sq) sq.oninput = () => {
+    stockFilter = sq.value;
+    const c = sq.selectionStart; render();
+    const n = $('#stockq'); if (n) { n.focus(); n.setSelectionRange(c, c); }
+  };
+  if ($('#addslot')) $('#addslot').onclick = () =>
+    openSheet({ cfg: addSlotSheet(), aid: null });
+
+  const wq = $('#whereq');
+  if (wq) wq.oninput = () => {
+    whereFilter = wq.value;
+    const c = wq.selectionStart; render();
+    const n = $('#whereq'); if (n) { n.focus(); n.setSelectionRange(c, c); }
+  };
+
+  // receive form
+  const rc = $('#rcomp');
+  if (rc) rc.onchange = () => { recv.cid = rc.value; recv.attested = false; render(); };
+  const rs = $('#rser');
+  if (rs) rs.oninput = () => {
+    recv.serial = rs.value;
+    const c = rs.selectionStart; render();
+    const n = $('#rser'); if (n) { n.focus(); n.setSelectionRange(c, c); }
+  };
+  const rt = $('#rtag');
+  if (rt) rt.oninput = () => {
+    recv.tag = rt.value;
+    const c = rt.selectionStart; render();
+    const n = $('#rtag'); if (n) { n.focus(); n.setSelectionRange(c, c); }
+  };
+  const ra = $('#rattest');
+  if (ra) ra.onchange = () => { recv.attested = ra.checked; render(); };
+  const rsave = $('#rsave');
+  if (rsave) rsave.onclick = addUnit;
+
+  // asset actions
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const a = asset(sel); if (!a) return;
+    const k = b.dataset.act;
+    if (k === 'clearreview') {
+      a.needs_review = null;
+      commit(a.id, { type: 'CORRECTION', note: 'import review cleared' });
+      toast('Marked reviewed', 'ok');
+      return;
+    }
+    const mk = SHEETS[k]; if (!mk) return;
+    openSheet({ cfg: mk(a), aid: a.id });
+  });
+
+  if (sheetState) {
+    const { cfg, aid } = sheetState;
+    if ($('#tagScan')) $('#tagScan').onclick = () => startCamera('#camTag', txt => {
+      $('#f_tag').value = payloadToTag(txt);
+      toast(`Scanned ${payloadToTag(txt)}`, 'ok');
+    });
+    $('#sheetCancel').onclick = closeSheet;
+    $('.scrim').onclick = e => { if (e.target.dataset.scrim) closeSheet(); };
+    $('#sheetOk').onclick = async () => {
+      const d = cfg.read();
+      const err = cfg.check(d);
+      if (err) {
+        $('#sheetErr').innerHTML =
+          `<div class="note bad"><span class="ni">■</span><span>${esc(err)}</span></div>`;
+        return;
+      }
+      const spec = cfg.apply(d);
+
+      if (spec._newLoc) {
+        const { kind, can } = spec._newLoc;
+        db.locations.push({ id: can, kind, canonical: can, label: can });
+        sheetState = null;
+        await Store.save(db);
+        render();
+        toast(`Added ${can}`, 'ok');
+        return;
+      }
+
+      if (spec._tag) { asset(aid).property_tag = spec._tag; delete spec._tag; }
+      sheetState = null;
+      await commit(aid, spec);
+      toast(cfg.title.replace(/^(\w)/, m => m.toUpperCase()) + ' recorded', 'ok');
+    };
+  }
+
+  // data view
+  if ($('#expjson')) $('#expjson').onclick = () =>
+    download('vac_inventory_ledger.json', JSON.stringify(db, null, 1), 'application/json');
+  if ($('#expcsv')) $('#expcsv').onclick = () => {
+    const rows = db.assets.map(a => {
+      const c = comp(a.component_id);
+      return {
+        serial: a.serial_number, property_tag: a.property_tag || '',
+        component: compLabel(c), part_number: c.part_number,
+        rad_hardened: c.rad_hardened, status: a.status_code,
+        location: a.location_id || '',
+        needs_review: a.needs_review ? a.needs_review.join(' | ') : ''
+      };
+    });
+    download('vac_units.csv', toCSV(Object.keys(rows[0]), rows), 'text/csv');
+  };
+  if ($('#expev')) $('#expev').onclick = () => {
+    const rows = db.events.map(e => ({
+      ...e, serial: asset(e.asset_id)?.serial_number || ''
+    }));
+    download('vac_events.csv', toCSV(
+      ['id', 'serial', 'occurred_at', 'event_type', 'from_status', 'to_status',
+       'from_location', 'to_location', 'source', 'confidence', 'confirmed_by',
+       'counterparty', 'note'], rows), 'text/csv');
+  };
+  if ($('#reset')) $('#reset').onclick = async () => {
+    openSheet({
+      cfg: {
+        title: 'Reset to imported data', danger: true,
+        sub: 'Every event recorded on this device is discarded.',
+        fields: '', cta: 'Reset now',
+        read: () => ({}), check: () => null, apply: () => ({})
+      }, aid: null, _reset: true
+    });
+    setTimeout(() => {
+      $('#sheetOk').onclick = async () => {
+        await Store.wipe();
+        db = structuredClone(SEED);
+        sheetState = null; view = 'scan'; sel = null;
+        await Store.save(db);
+        render(); toast('Reset to imported data', 'ok');
+      };
+    }, 0);
+  };
+}
+
+async function addUnit() {
+  const c = comp(recv.cid);
+  const v = validateSerial(c.id, recv.serial);
+  if (v.block.length) { toast(v.block[0], 'bad'); return; }
+  const id = 'a' + Math.random().toString(16).slice(2, 10);
+  const a = {
+    id, component_id: c.id, serial_number: recv.serial.trim(),
+    canonical_serial: canon(recv.serial),
+    property_tag: recv.tag.trim() || null,
+    status_code: 'IN_STOCK',
+    location_id: db.locations.find(l => l.kind === 'STORAGE')?.id || null,
+    needs_review: null, import_note: null
+  };
+  db.assets.push(a);
+  await commit(id, {
+    type: 'RECEIVED', toStatus: 'IN_STOCK', toLocation: a.location_id,
+    note: recv.tag ? `tagged ${recv.tag.trim()}` : null,
+    source: 'MANUAL', confirmedBy: 'ipad-user'
+  });
+  recv = { cid: '', serial: '', tag: '', attested: false };
+  view = 'scan'; sel = id;
+  render();
+  toast(`Added ${a.serial_number} to stock`, 'ok');
+}
+
+/* ---------- boot ------------------------------------------------ */
+(async function boot() {
+  const saved = await Store.load();
+  db = saved && saved.version === SEED.version ? saved : structuredClone(SEED);
+  if (!saved) await Store.save(db);
+
+  // installable on iPad without a separate manifest file
+  try {
+    const man = {
+      name: 'Vacuum Component Inventory', short_name: 'Vac Inventory',
+      start_url: '.', display: 'standalone',
+      background_color: '#10161a', theme_color: '#10161a'
+    };
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(man)],
+      { type: 'application/manifest+json' }));
+    document.head.appendChild(link);
+  } catch (e) {}
+
+  // Launched from a scanned sticker: go straight to the unit.
+  const openFromHash = () => {
+    const tag = payloadToTag(location.hash);
+    if (!tag) return false;
+    const ts = tagStatus(tag);
+    if (!ts.ok) return false;
+    const hit = db.assets.find(a => a.property_tag === ts.tag);
+    view = 'scan';
+    if (hit) { sel = hit.id; scanResults = null; }
+    else { sel = null; scanQuery = ts.tag; scanResults = { noSuchTag: ts.tag }; }
+    return true;
+  };
+  openFromHash();
+  window.addEventListener('hashchange', () => { if (openFromHash()) render(); });
+
+  render();
+  const q = $('#q'); if (q && window.innerWidth > 819) q.focus();
+})();
+
+</script>
+</body>
+</html>
